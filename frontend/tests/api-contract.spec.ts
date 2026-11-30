@@ -30,10 +30,14 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
   const base = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url") + "." + Buffer.from(JSON.stringify(payload)).toString("base64url")
   const token = base + "." + createHmac("sha256", "fixture-only").update(base).digest("base64url")
   const user = { _id: "fixture-user", firstName: "Elena", lastName: "Prueba", email: "fixture@heavymach.test", role: "ADMIN", active: true }
-  let machineResponse: unknown[] | null = [{
-    _id: "render-shape-1", id: "render-shape-1", code: "TEST-01", name: "Excavadora del contrato",
-    brand: "Prueba", location: "Lima", dailyRate: 1525, images: [], operationalStatus: "OPERATIONAL"
-  }]
+  const machineId = "6b0d5851d5752680f0c140d2"
+  const machine = {
+    _id: machineId, id: machineId, code: "TEST-01", name: "Excavadora del contrato",
+    brand: "Prueba", location: "Lima", dailyRate: 1525, images: ["/images/excavadora.jpg", "/images/excavadora-lateral.jpg"],
+    operationalStatus: "OPERATIONAL", categoryId: "6b0d584ed5752680f0c140a0", model: "HM-082", year: 2025,
+    category: { name: "Excavadoras" }, powerHP: 0, description: "Descripción pública del equipo."
+  }
+  let machineResponse: unknown[] | null = [machine]
   const upstream = new Promise<ReturnType<typeof createServer>>((resolve, reject) => {
     const server = createServer((req, res) => {
       const reply = (status: number, data: unknown) => {
@@ -45,6 +49,13 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
         if (!machineResponse) { reply(503, {}); return }
         res.writeHead(200, { "Content-Type": "application/json" })
         res.end(JSON.stringify({ success: true, data: machineResponse, pagination: { total: machineResponse.length } }))
+        return
+      }
+      if (req.url?.startsWith("/api/machines/")) {
+        if (req.headers.authorization) { reply(400, {}); return }
+        if (req.url === "/api/machines/" + machineId) { reply(200, machine); return }
+        if (req.url.endsWith("000000000000000000000001")) { reply(503, {}); return }
+        reply(404, {})
         return
       }
       if (req.url === "/api/health") { reply(200, { ready: true }); return }
@@ -65,10 +76,32 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     await page.goto("/maquinaria")
     await expect(page.getByRole("heading", { name: "Excavadora del contrato" })).toBeVisible()
     await expect(page.getByText(/1,525\.00/)).toBeVisible()
-    await expect(page.getByRole("link", { name: "Excavadora del contrato" })).toHaveCount(0)
     await expect(page.getByText(/Modo demostración/)).toHaveCount(0)
+    await page.getByRole("link", { name: "Excavadora del contrato", exact: true }).click()
+    await expect(page).toHaveURL(new RegExp("/maquinaria/" + machineId + "$"))
+    await page.reload()
+    await expect(page.getByRole("heading", { name: machine.name })).toBeVisible()
+    await expect(page).toHaveTitle(/Excavadora del contrato/)
+    await expect(page.getByText(machine.description)).toBeVisible()
+    await expect(page.getByText("0 HP", { exact: true })).toBeVisible()
+    await expect(page.getByText("Sin dato", { exact: true })).toHaveCount(1)
+    await expect(page.getByText("Horómetro", { exact: true })).toHaveCount(0)
+    await expect(page.getByRole("button", { name: "Consultar disponibilidad" })).toBeDisabled()
+    await expect(page.getByRole("button", { name: "Solicitar cotización" })).toBeDisabled()
+    const secondPhoto = page.getByRole("button", { name: "Ver foto 2" })
+    await secondPhoto.click()
+    await expect(secondPhoto).toHaveAttribute("aria-pressed", "true")
+    await expect(page.getByRole("img", { name: machine.name })).toHaveAttribute("src", /excavadora-lateral/)
+    await page.setViewportSize({ width: 390, height: 844 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 
+    await page.goto("/maquinaria/000000000000000000000000")
+    await expect(page.getByRole("heading", { name: "Equipo no encontrado" })).toBeVisible()
+    await page.goto("/maquinaria/000000000000000000000001")
+    await expect(page.getByRole("alert").filter({ hasText: "No se pudo consultar la ficha." })).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 720 })
     machineResponse = []
+    await page.goto("/maquinaria")
     await page.reload()
     await expect(page.getByText("Todavía no hay maquinaria publicada.")).toBeVisible()
     machineResponse = null

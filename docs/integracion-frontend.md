@@ -1,6 +1,6 @@
 # Integración del frontend con Express
 
-La especificación se encontró inicialmente en la raíz. Se conservó el archivo original y se copió a `docs/especificacion-frontend.txt`. El [contrato inicial](api-contract.md) describe la base de Express y MongoDB presente en esta rama. El servidor publicado en Render tiene un contrato más reciente. La integración verificada en esta etapa cubre el listado público de maquinaria.
+La especificación se encontró inicialmente en la raíz. Se conservó el archivo original y se copió a `docs/especificacion-frontend.txt`. El [contrato inicial](api-contract.md) describe la base de Express y MongoDB presente en esta rama. El servidor publicado en Render tiene un contrato más reciente. La integración verificada cubre el listado y la ficha pública de maquinaria.
 
 ## Adaptadores y seguridad
 
@@ -34,7 +34,13 @@ El frontend consulta `GET /api/machines?limit=100` en Render a través de su ser
 
 La respuesta verificada es `{ success, message, data, pagination }`. La tarjeta usa `_id`, `code`, `name`, `brand`, `location`, `dailyRate`, `images` y `operationalStatus`. Los registros públicos observados no incluyen `active`. Se respeta la selección que devuelve el listado público. Las fotos devueltas usan `res.cloudinary.com`. El catálogo muestra un aviso si la consulta falla y un estado vacío si `data` es un arreglo vacío.
 
-Esta verificación cubre el listado público. Las fichas, los filtros, la paginación interactiva y las operaciones privadas deben validarse en etapas separadas.
+## Ficha pública de maquinaria
+
+Las tarjetas enlazan con `_id` a `/maquinaria/[id]`. El servidor consulta `GET /api/machines/{id}` sin token, con un identificador hexadecimal de 24 caracteres. El sobre verificado contiene `success`, `message` y `data`. El detalle añade `category.name` a los campos públicos usados en el listado. La API observada omite `active`, el número de serie y el horómetro.
+
+La ficha distingue mediciones ausentes de un cero explícito. Muestra el peso sin unidad mientras Swagger carezca de ese dato y el diccionario de `origin/develop` indique toneladas para valores como `36900`. Las fotos usan el mismo origen permitido de Cloudinary. Se verificó también la respuesta de equipo inexistente de Render.
+
+La disponibilidad y la cotización se muestran deshabilitadas en la ficha de API. Los filtros, la paginación interactiva y las operaciones privadas deben validarse en etapas separadas.
 
 [Swagger publicado en Render](https://heavymach-backend.onrender.com/api/docs/)
 

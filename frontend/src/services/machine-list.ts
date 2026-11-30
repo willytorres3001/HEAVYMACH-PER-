@@ -3,7 +3,7 @@ import { z } from "zod"
 import { ServiceError } from "@/lib/errors"
 import { publicData } from "./server"
 
-const machineCardSchema = z.object({
+export const machineCardSchema = z.object({
   _id: z.string().min(1),
   name: z.string().min(1),
   code: z.string(),

@@ -19,7 +19,7 @@ async function ApiCatalog() {
             <div className="catalog-meta" role="status">{list.items.length < list.total
               ? `${list.items.length} de ${list.total} equipos`
               : `${list.items.length} equipos encontrados`}</div>
-            <div className="cards">{list.items.map(item => <MachineCard key={item._id} item={item} linkToDetails={false} />)}</div>
+            <div className="cards">{list.items.map(item => <MachineCard key={item._id} item={item} />)}</div>
           </>}
     </div>
   </>
