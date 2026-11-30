@@ -8,7 +8,13 @@ async function startServer() {
   await connectDatabase(env.MONGODB_URI);
 
   const server = createServer(createApp({ frontendUrl: env.FRONTEND_URL }));
-  server.listen(env.PORT, () => console.info(`HeavyMach API escuchando en el puerto ${env.PORT}.`));
+  server.on('error', async (error) => {
+    if (error.code === 'EADDRINUSE') console.error(`El puerto ${env.PORT} ya está en uso. Libérelo manualmente para iniciar HeavyMach API.`);
+    else console.error(`Error del servidor HTTP: ${error.message}`);
+    try { await disconnectDatabase(); } catch (closeError) { console.error(`No se pudo cerrar MongoDB: ${closeError.message}`); }
+    process.exitCode = 1;
+  });
+  server.listen(env.PORT, '0.0.0.0', () => console.info(`HeavyMach API escuchando en el puerto ${env.PORT}.`));
 
   let shuttingDown = false;
   const shutdown = (signal) => {

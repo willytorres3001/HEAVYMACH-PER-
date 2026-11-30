@@ -1,0 +1,2066 @@
+{
+  "info": {
+    "name": "HeavyMach Perú API",
+    "description": "Colección generada desde la especificación OpenAPI del backend. Revisa y usa una base aislada; solicitudes marcadas pueden modificar datos.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5000/api"
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "client_token",
+      "value": ""
+    },
+    {
+      "key": "admin_token",
+      "value": ""
+    },
+    {
+      "key": "staff_token",
+      "value": ""
+    },
+    {
+      "key": "resource_id",
+      "value": ""
+    },
+    {
+      "key": "machine_id",
+      "value": ""
+    },
+    {
+      "key": "category_id",
+      "value": ""
+    },
+    {
+      "key": "quote_id",
+      "value": ""
+    },
+    {
+      "key": "reservation_id",
+      "value": ""
+    },
+    {
+      "key": "maintenance_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "GET /health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/health",
+        "description": "Health check público. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /auth/register",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/auth/register",
+        "description": "Registra un CLIENT. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /auth/login",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/auth/login",
+        "description": "Autentica y devuelve accessToken y usuario. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });",
+              "if (pm.response.code === 200) { const data = pm.response.json().data; pm.environment.set('access_token', data.accessToken); pm.environment.set(data.user.role.toLowerCase() + '_token', data.accessToken); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /auth/me",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/auth/me",
+        "description": "Devuelve la identidad vigente. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /users/me",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/users/me",
+        "description": "Actualiza el perfil propio. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /users/me/password",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/users/me/password",
+        "description": "Cambia contraseña propia. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /users",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/users",
+        "description": "Lista usuarios ADMIN. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /users",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/users",
+        "description": "Crea usuario ADMIN. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /users/{id}",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/users/{{resource_id}}",
+        "description": "Consulta usuario ADMIN. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /users/{id}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/users/{{resource_id}}",
+        "description": "Actualiza usuario ADMIN. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /users/{id}/role",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/users/{{resource_id}}/role",
+        "description": "Cambia rol ADMIN. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /users/{id}/status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/users/{{resource_id}}/status",
+        "description": "Activa o desactiva usuario ADMIN. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /categories",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/categories",
+        "description": "Lista categorías. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /categories",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/categories",
+        "description": "Crea categoría ADMIN. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /categories/{id}",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/categories/{{resource_id}}",
+        "description": "Consulta categoría. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /categories/{id}",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/categories/{{resource_id}}",
+        "description": "Actualiza categoría ADMIN. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /categories/{id}",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{base_url}}/categories/{{resource_id}}",
+        "description": "Desactiva categoría ADMIN. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /machines",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/machines",
+        "description": "Lista maquinaria. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /machines",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/machines",
+        "description": "Crea maquinaria STAFF/ADMIN. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /machines/{id}/availability",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/machines/{{resource_id}}/availability",
+        "description": "Consulta disponibilidad. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /machines/{id}",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/machines/{{resource_id}}",
+        "description": "Consulta maquinaria. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PUT /machines/{id}",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/machines/{{resource_id}}",
+        "description": "Actualiza maquinaria STAFF/ADMIN. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /machines/{id}",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{base_url}}/machines/{{resource_id}}",
+        "description": "Desactiva maquinaria ADMIN. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /quotes",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/quotes",
+        "description": "Solicita cotización CLIENT. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /quotes",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/quotes",
+        "description": "Lista cotizaciones STAFF/ADMIN. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /quotes/me",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/quotes/me",
+        "description": "Lista cotizaciones propias. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /quotes/{id}",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/quotes/{{resource_id}}",
+        "description": "Consulta cotización propia o administrativa según permisos. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /quotes/{id}/respond",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/quotes/{{resource_id}}/respond",
+        "description": "Responde comercialmente STAFF/ADMIN. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /quotes/{id}/decision",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/quotes/{{resource_id}}/decision",
+        "description": "Acepta o rechaza cotización CLIENT. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /quotes/{id}/cancel",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/quotes/{{resource_id}}/cancel",
+        "description": "Cancela cotización autorizada. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /reservations",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/reservations",
+        "description": "Crea reserva desde cotización aceptada. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /reservations",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/reservations",
+        "description": "Lista reservas STAFF/ADMIN. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /reservations/me",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/reservations/me",
+        "description": "Lista reservas propias. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /reservations/{id}",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/reservations/{{resource_id}}",
+        "description": "Consulta reserva con control de propiedad. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /reservations/{id}/status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/reservations/{{resource_id}}/status",
+        "description": "Cambia estado STAFF/ADMIN. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /reservations/{id}/cancellation-requests",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/reservations/{{resource_id}}/cancellation-requests",
+        "description": "Solicita cancelación CLIENT. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /reservations/{id}/cancellation-request",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/reservations/{{resource_id}}/cancellation-request",
+        "description": "Resuelve cancelación STAFF/ADMIN. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /maintenance",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/maintenance",
+        "description": "Programa mantenimiento STAFF/ADMIN. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /maintenance",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/maintenance",
+        "description": "Lista mantenimientos STAFF/ADMIN. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /maintenance/{id}",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/maintenance/{{resource_id}}",
+        "description": "Consulta mantenimiento STAFF/ADMIN. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /maintenance/{id}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/maintenance/{{resource_id}}",
+        "description": "Actualiza o reprograma STAFF/ADMIN. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "PATCH /maintenance/{id}/status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/maintenance/{{resource_id}}/status",
+        "description": "Cambia estado STAFF/ADMIN. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /dashboard/stats",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/dashboard/stats",
+        "description": "Estadísticas ADMIN/STAFF; finanzas solo ADMIN. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /dashboard/my",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/dashboard/my",
+        "description": "Dashboard CLIENT propio. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "POST /uploads/images",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base_url}}/uploads/images",
+        "description": "Sube imagen multipart field image. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        },
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "image",
+              "type": "file",
+              "src": ""
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "DELETE /uploads/images/{id}",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{base_url}}/uploads/images/{{resource_id}}",
+        "description": "Elimina imagen no asociada ADMIN. [Modifica datos]",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /reports/operational",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/reports/operational",
+        "description": "Reporte operativo ADMIN/STAFF. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /reports/financial",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/reports/financial",
+        "description": "Reporte financiero ADMIN. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /reports/reservations",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/reports/reservations",
+        "description": "Reporte de reservas ADMIN/STAFF. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /reports/reservations/export",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/reports/reservations/export",
+        "description": "Exporta reservas CSV ADMIN/STAFF. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /reports/financial/export",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/reports/financial/export",
+        "description": "Exporta reporte financiero CSV ADMIN. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /audit-logs",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/audit-logs",
+        "description": "Lista auditoría ADMIN. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /audit-logs/{id}",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/audit-logs/{{resource_id}}",
+        "description": "Detalle auditoría ADMIN. ",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{access_token}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP status is documented', function () { pm.expect(pm.response.code).to.be.within(200, 499); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "GET /docs",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/docs",
+        "description": "Swagger UI."
+      },
+      "response": []
+    },
+    {
+      "name": "GET /docs.json",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{base_url}}/docs.json",
+        "description": "Especificación OpenAPI."
+      },
+      "response": []
+    }
+  ]
+}

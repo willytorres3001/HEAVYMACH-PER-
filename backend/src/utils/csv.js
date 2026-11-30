@@ -1,0 +1,2 @@
+export function csvCell(value,{text=typeof value==='string'}={}){let cell=value===null||value===undefined?'':String(value);if(text&&/^[\s\u0000-\u001f]*[=+\-@]/.test(cell))cell=`'${cell}`;return `"${cell.replaceAll('"','""')}"`;}
+export function toCsv(headers,rows){return `\uFEFF${[headers,...rows].map(row=>row.map(value=>csvCell(value,{text:typeof value==='string'})).join(',')).join('\r\n')}\r\n`;}

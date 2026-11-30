@@ -1,0 +1,13 @@
+import {asyncHandler} from '../utils/asyncHandler.js';
+import {sendPaginated,sendSuccess} from '../utils/apiResponse.js';
+import {reportsService} from '../services/reports.service.js';
+import {toCsv} from '../utils/csv.js';
+import {auditRequest} from '../utils/auditRequest.js';
+export function createReportsController({service=reportsService,audit=auditRequest}={}){return {
+ operational:asyncHandler(async(req,res)=>sendSuccess(res,{message:'Reporte operativo obtenido.',data:await service.operational(req.validated.query)})),
+ financial:asyncHandler(async(req,res)=>sendSuccess(res,{message:'Reporte financiero obtenido.',data:await service.financial(req.validated.query)})),
+ reservations:asyncHandler(async(req,res)=>{const result=await service.reservations(req.validated.query);return sendPaginated(res,{message:'Reporte de reservas obtenido.',data:result.rows,...result});}),
+ reservationCsv:asyncHandler(async(req,res)=>{const rows=await service.reservationExport(req.validated.query);const csv=toCsv(['Código','Estado','Inicio','Fin','Cliente','Maquinaria','Total PEN'],rows.map(x=>[x.code,x.status,x.startDate,x.endDate,[x.customer?.firstName,x.customer?.lastName].filter(Boolean).join(' '),x.machine?.name,x.total]));await audit(req,{action:'EXPORT',resourceType:'REPORT',description:'Exportación CSV del reporte de reservas.',metadata:{exportType:'reservations',fileFormat:'csv',filters:{startDate:req.validated.query.startDate,endDate:req.validated.query.endDate,status:req.validated.query.status}}});res.type('text/csv; charset=utf-8');res.set('Content-Disposition','attachment; filename="heavymach-reservations.csv"');return res.status(200).send(csv);}),
+ financialCsv:asyncHandler(async(req,res)=>{const report=await service.financial(req.validated.query);const rows=[['Reservas confirmadas',report.reservations.confirmedContracted],['Alquileres en proceso',report.reservations.inProgressContracted],['Alquileres completados',report.reservations.completedRentalAmounts],['Canceladas (separado)',report.reservations.cancelledContractedSeparate],['Costos de mantenimiento completado',report.completedMaintenanceCosts],...report.completedByMachine.map(x=>[`Completado: ${x.name}`,x.amount])];const csv=toCsv(['Concepto','Importe PEN'],rows);await audit(req,{action:'EXPORT',resourceType:'REPORT',description:'Exportación CSV del reporte financiero.',metadata:{exportType:'financial',fileFormat:'csv',filters:{startDate:req.validated.query.startDate,endDate:req.validated.query.endDate}}});res.type('text/csv; charset=utf-8');res.set('Content-Disposition','attachment; filename="heavymach-financial-report.csv"');return res.status(200).send(csv);}),
+};}
+export const reportsController=createReportsController();
