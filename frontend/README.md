@@ -26,7 +26,7 @@ Abre [HeavyMach Perú](http://localhost:3000). Si el puerto está ocupado, fija 
 
 En modo API, `/maquinaria` consulta el listado público del backend configurado en `API_URL`. La plantilla apunta a Render y permite servir las fotos de `res.cloudinary.com` mediante `MACHINE_IMAGE_HOST`. Si ya tienes `.env.local`, actualiza esas dos variables allí y reinicia Next.js.
 
-El catálogo consulta los filtros, las categorías y la paginación públicos de Render. La URL conserva los filtros, el orden y la página al recargar. Las tarjetas enlazan a `/maquinaria/[id]`, cuya ficha muestra los datos públicos y permite consultar disponibilidad por intervalo. El calendario mensual y la cotización en modo API quedan pendientes. El modo demo conserva sus propios controles.
+El catálogo consulta los filtros, las categorías y la paginación públicos de Render. La URL conserva los filtros, el orden y la página al recargar. Las tarjetas enlazan a `/maquinaria/[id]`, cuya ficha muestra los datos públicos y permite consultar disponibilidad por intervalo. En modo API, el CLIENT puede enviar una solicitud de cotización desde la ficha. El calendario mensual y la integración del listado y detalle de cotizaciones quedan pendientes. El modo demo conserva sus propios controles.
 
 ### Acceso por correo y contraseña
 

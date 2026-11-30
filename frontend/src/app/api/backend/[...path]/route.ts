@@ -4,6 +4,7 @@ import { endpoint } from "@/lib/endpoints"
 import { identity } from "@/lib/auth"
 import { hasPermission } from "@/lib/permissions"
 import { adapter, demo } from "@/services/server"
+import { quoteRequestSchema } from "@/lib/quote-request"
 import { ServiceError } from "@/lib/errors"
 import { clientRegistrationSchema, passwordSchema, profileSchema, registerSchema } from "@/lib/schemas"
 
@@ -64,6 +65,10 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
     } else if (method === "PATCH" && /^users\/[A-Za-z0-9_-]+$/.test(path)) {
       const parsed = profileSchema.safeParse(body)
       if (!parsed.success) return error(422, undefined, parsed.error.flatten().fieldErrors)
+      body = parsed.data
+    } else if (path === "quotes" && method === "POST") {
+      const parsed = quoteRequestSchema(demo).safeParse(body)
+      if (!parsed.success) return error(422, "Revisa los datos de la solicitud.", parsed.error.flatten().fieldErrors)
       body = parsed.data
     } else if (path === "users/me/password") {
       const input = body as { currentPassword?: unknown; newPassword?: unknown } | undefined

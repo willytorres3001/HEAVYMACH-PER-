@@ -18,7 +18,7 @@ Las rutas se expresan respecto a `API_URL`, que ya incluye `/api`. Se espera JSO
 | Salud y autenticación | El inicio por contraseña y la sesión se describen abajo. El alta de clientes se describe en la sección de registro público. La verificación de los datos de los paneles queda para otra etapa. |
 | Perfil y usuarios | `PATCH /users/me` con nombres, apellidos, email y teléfono. `PATCH /users/me/password` con `currentPassword` y `newPassword`. Confirmar listados, alta STAFF, edición, `PATCH /users/:id/role` con `role`, y `PATCH /users/:id/status` con `active`. Entregar solo campos públicos del usuario. |
 | Maquinaria y categorías | El contrato público verificado se describe en las secciones siguientes. Pendiente confirmar CRUD de gestión, `scope=management` para incluir inactivos tras autorización, `machineCount` y reactivación mediante PUT de categorías. |
-| Cotizaciones | Confirmar creación, listados global y propio, consulta por ID, `respond` con `finalTotal`, `staffObservations`, `validUntil`, `decision` con `ACCEPTED` o `REJECTED`, y `cancel`. Express determina estimaciones e importes finales, vigencia y propietarios. |
+| Cotizaciones | La creación pública autenticada se describe abajo. Quedan pendientes los listados global y propio, la consulta por ID, `respond`, `decision` y `cancel`. Express determina estimaciones e importes finales, vigencia y propietarios. |
 | Reservas | Confirmar creación con `{quoteId}` desde una cotización aceptada, filtro por `quoteId`, listados, detalles, `status` y `cancel-request`. Para rechazar la solicitud se propone `{cancellationDecision: "REJECTED"}` en `status`. Evitar duplicados y resolver conflictos de concurrencia con 409. |
 | Mantenimientos | `GET/POST /maintenances` y `PATCH /maintenances/:id`. Confirmar validación de fechas, costos y conflictos con alquileres. |
 | Archivos | `POST /uploads` multipart con uno o más campos `images`, respuesta `data.urls: string[]`. El cliente actualmente valida hasta 5 archivos JPG, PNG o WebP de 2 MB cada uno. Alinear restricciones y host de almacenamiento con Express. |
@@ -54,6 +54,14 @@ Los filtros y el orden viajan en la URL. Aplicar filtros vuelve a la primera pá
 
 La respuesta verificada es `{ success, message, data, pagination }`. La tarjeta usa `_id`, `code`, `name`, `brand`, `location`, `dailyRate`, `images` y `operationalStatus`. Los registros públicos observados no incluyen `active`. Se respeta la selección que devuelve el listado público. Las fotos devueltas usan `res.cloudinary.com`. El catálogo muestra un aviso si la consulta falla y un estado vacío si `data` es un arreglo vacío.
 
+## Solicitud de cotización
+
+Desde la ficha, el enlace conserva `machineId`, `startDate` y `endDate` en la ruta privada. NextAuth permite retomar esa ruta interna después del login de un CLIENT. El BFF valida el rol vigente con `/auth/me` antes de invocar `POST /quotes`; Express toma la identidad del JWT.
+
+El cuerpo estricto incluye `machineId`, `startDate`, `endDate`, `projectLocation`, `workType` y `dailyHours`. Los campos opcionales son `includeOperator`, `includeTransport` y `observations`. Los límites de texto son 2–200 caracteres para ubicación, 2–120 para tipo de trabajo y hasta 2000 para observaciones. Las horas deben ser mayores que cero y como máximo 24. El inicio debe ser desde el día comercial actual de Lima y la devolución debe ser posterior. Las fechas viajan como `YYYY-MM-DD`.
+
+Express vuelve a verificar disponibilidad al recibir la solicitud. Un 409 muestra el conflicto y permite cambiar las fechas. El 201 devuelve la cotización pendiente en `data`; la confirmación muestra su `code` o `_id` y enlaza a la sección de cotizaciones. El listado, detalle y respuesta comercial quedan para otras etapas. Se consultó Swagger de Render y se verificó el envío con un servidor simulado. El usuario del proyecto verificó manualmente en Render que el equipo y las fechas se conservaron después del inicio de sesión y que la misma referencia apareció en la confirmación y en Mis cotizaciones.
+
 ## Ficha pública de maquinaria
 
 Las tarjetas enlazan con `_id` a `/maquinaria/[id]`. El servidor consulta `GET /api/machines/{id}` sin token, con un identificador hexadecimal de 24 caracteres. El sobre verificado contiene `success`, `message` y `data`. El detalle añade `category.name` a los campos públicos usados en el listado. La API observada omite `active`, el número de serie y el horómetro.
@@ -64,7 +72,7 @@ La ficha distingue mediciones ausentes de un cero explícito. Muestra el peso si
 
 El formulario usa el BFF con `GET /api/backend/machines/{id}/availability?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`. Render permite la consulta pública y devuelve `available`, `reason`, las fechas, `rentalDays`, `dailyRate`, `estimatedRentalTotal` y `currency`. Esta vista muestra `available` y el motivo público cuando se reconoce. La devolución es el extremo excluido del intervalo y debe ser posterior al inicio. Aunque Render permite consultar intervalos históricos, el formulario de alquiler rechaza fechas pasadas según el día comercial de Lima.
 
-La consulta solo lee datos. El resultado se borra al editar las fechas y las respuestas canceladas se descartan. La cotización sigue deshabilitada en modo API. El calendario mensual y las operaciones privadas quedan en etapas separadas.
+La consulta solo lee datos. El resultado se borra al editar las fechas y las respuestas canceladas se descartan. El mismo intervalo puede llevarse a la solicitud de cotización. El calendario mensual queda en una etapa separada.
 
 [Swagger publicado en Render](https://heavymach-backend.onrender.com/api/docs/)
 

@@ -75,11 +75,7 @@ export default async function Page({ params }: Props) {
       </section></div>
       <aside className="panel stack"><Status value={item.operationalStatus} /><div><strong className="text-2xl">{money(item.dailyRate)}</strong> <span className="muted">/ día referencial</span></div>
         <h2 className="text-3xl">Fechas de alquiler</h2><Availability key={item._id} id={item._id} />
-        {demo ? <Link className="button" href={{ pathname: "/cliente/cotizaciones/nueva", query: { machineId: item._id } }}>Solicitar cotización</Link> :
-          <>
-            <button className="button" type="button" disabled aria-describedby="rental-pending">Solicitar cotización</button>
-            <p className="muted mb-0 text-sm" id="rental-pending">La solicitud de cotización está pendiente de integración.</p>
-          </>}
+
       </aside>
     </div>
     {related.length > 0 && <section className="section"><h2>Equipos relacionados</h2><div className="cards">{related.map(row => <MachineCard item={row} key={row._id} />)}</div></section>}

@@ -1,8 +1,10 @@
 "use client"
+import Link from "next/link"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useClientReady } from "@/hooks/use-client-ready"
 import { today, validDate, validRange } from "@/lib/format"
 import { getMachineAvailability } from "@/services/availability"
+import { quotePath } from "@/lib/quote-request"
 import { Notice } from "./shared"
 
 const reasons: Partial<Record<string, string>> = {
@@ -83,5 +85,6 @@ export function Availability({ id }: { id: string }) {
       {loading ? "Consultando…" : "Consultar disponibilidad"}
     </button>
     {result && <Notice error={result.error}>{result.message}</Notice>}
+    <Link className="button" href={quotePath(id, dates)}>Solicitar cotización</Link>
   </form>
 }

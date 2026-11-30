@@ -33,6 +33,10 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }
   let loginStatus = 200
   let meStatus = 200
+  let quoteStatus = 409
+  const quoteRequests: unknown[] = []
+  let finishQuote = () => {}
+  const pendingQuote = new Promise<void>(resolve => { finishQuote = resolve })
   let registrationStatus = 409
   const registrations: unknown[] = []
   let completeRegistration = () => {}
@@ -134,6 +138,22 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
       }
       if (req.headers.authorization !== "Bearer " + token || !user.active) { reply(401, {}); return }
       if (req.url === "/api/auth/me") { reply(meStatus, meStatus === 200 ? user : {}); return }
+      if (req.url === "/api/quotes" && req.method === "POST") {
+        if (user.role !== "CLIENT") { reply(500, {}); return }
+        let body = ""
+        req.setEncoding("utf8")
+        req.on("data", chunk => { body += chunk })
+        req.on("end", () => {
+          quoteRequests.push(JSON.parse(body))
+          if (quoteStatus === 409) {
+            res.writeHead(409, { "Content-Type": "application/json" })
+            res.end(JSON.stringify({ success: false, message: "La maquinaria no está disponible para el intervalo solicitado.", errors: { reason: ["RESERVATION_CONFLICT"] } }))
+          } else if (quoteStatus === 201) {
+            void pendingQuote.then(() => reply(201, { _id: "6b0d5851d5752680f0c140e0", code: "COT-TEST-1", status: "PENDING" }))
+          } else reply(quoteStatus, {})
+        })
+        return
+      }
       if (req.url === "/api/dashboard/stats") { reply(200, { indicators: [] }); return }
       if (req.url === "/api/reports/financial") { reply(200, { indicators: [], accessToken: token }); return }
       if (req.url === "/api/users/me" && req.method === "PATCH") { res.writeHead(204); res.end(); return }
@@ -182,9 +202,8 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     await expect(page.getByText("Sin dato", { exact: true })).toHaveCount(1)
     await expect(page.getByText("Horómetro", { exact: true })).toHaveCount(0)
     await expect(page.getByRole("button", { name: "Consultar disponibilidad" })).toBeDisabled()
-    const quote = page.getByRole("button", { name: "Solicitar cotización" })
-    await expect(quote).toBeDisabled()
-    await expect(quote).toHaveCSS("cursor", "not-allowed")
+    const quote = page.getByRole("link", { name: "Solicitar cotización" })
+    await expect(quote).toHaveAttribute("href", "/cliente/cotizaciones/nueva?machineId=" + machineId)
     const consult = page.getByRole("button", { name: "Consultar disponibilidad" })
     const startInput = page.getByLabel("Inicio", { exact: true })
     const endInput = page.getByLabel("Devolución", { exact: true })
@@ -225,7 +244,7 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     await consult.click()
     await expect(page.locator(".inline-error")).toBeVisible()
     await expect(consult).toBeEnabled()
-    await expect(quote).toBeDisabled()
+    await expect(quote).toHaveAttribute("href", "/cliente/cotizaciones/nueva?" + new URLSearchParams({ machineId, startDate: start, endDate: errorEnd }))
 
     const secondPhoto = page.getByRole("button", { name: "Ver foto 2" })
     await secondPhoto.click()
@@ -343,6 +362,7 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     expect(edit.status()).toBe(204)
     expect(await edit.text()).toBe("")
     expect((await page.request.post("/api/backend/reservations", { headers, data: { quoteId: "fixture-quote" } })).status()).toBe(409)
+    expect((await page.request.post("/api/backend/quotes", { headers, data: {} })).status()).toBe(403)
 
     meStatus = 503
     expect((await page.request.get("/api/backend/auth/me")).status()).toBe(503)
@@ -354,6 +374,7 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     await expect(page.getByRole("heading", { name: "Panel administrativo" })).toBeVisible()
 
     user.role = "STAFF"
+    expect((await page.request.post("/api/backend/quotes", { headers, data: {} })).status()).toBe(403)
     expect((await page.request.get("/api/backend/reports/financial")).status()).toBe(403)
     await page.goto("/admin/dashboard")
     await expect(page).toHaveURL(/\/403$/)
@@ -385,7 +406,73 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     expect((await page.request.post("/api/backend/reservations", { headers, data: {} })).status()).toBe(403)
     await page.goto("/gestion/dashboard")
     await expect(page).toHaveURL(/\/403$/)
+
+    await test.step("solicitud CLIENT, disponibilidad cambiante y confirmación", async () => {
+      await page.goto("/cliente/dashboard")
+      await page.getByRole("button", { name: "Cerrar sesión" }).click()
+      await expect(page).toHaveURL(/\/login$/)
+      expect((await page.request.post("/api/backend/quotes", { headers, data: {} })).status()).toBe(401)
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto("/maquinaria/" + machineId)
+      await startInput.fill(start)
+      await endInput.fill(availableEnd)
+      await consult.click()
+      await expect(page.getByText(/Disponible en las fechas consultadas/)).toBeVisible()
+      await quote.click()
+      await expect(page).toHaveURL(/\/login\?callbackUrl=/)
+      expect(new URL(page.url()).searchParams.get("callbackUrl")).toBe(
+        "/cliente/cotizaciones/nueva?" + new URLSearchParams({ machineId, startDate: start, endDate: availableEnd })
+      )
+      await login()
+      await expect(page).toHaveURL(/\/cliente\/cotizaciones\/nueva\?/)
+      await expect(startInput).toHaveValue(start)
+      await expect(endInput).toHaveValue(availableEnd)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      const send = page.getByRole("button", { name: "Enviar solicitud" })
+      const location = page.getByLabel("Ubicación del proyecto")
+      await location.fill("Lurín")
+      await page.getByLabel("Tipo de trabajo").fill("Excavación")
+      await page.getByLabel("Horas diarias").fill("0.75")
+      await endInput.fill(start)
+      await send.click()
+      await expect(endInput).toHaveAccessibleDescription(/devolución debe ser posterior/)
+      await endInput.fill(availableEnd)
+      await startInput.fill(day(-1))
+      await send.click()
+      await expect(startInput).toHaveAccessibleDescription("Elige un inicio desde hoy.")
+      expect(quoteRequests).toHaveLength(0)
+      await startInput.fill(start)
+      await send.click()
+      await expect(page.getByText(/La maquinaria no está disponible para el intervalo solicitado/)).toBeVisible()
+      expect(quoteRequests[0]).toEqual({
+        machineId, startDate: start, endDate: availableEnd, projectLocation: "Lurín", workType: "Excavación",
+        dailyHours: 0.75, includeOperator: false, includeTransport: false
+      })
+      const rejected = await page.request.post("/api/backend/quotes", { headers, data: {
+        ...(quoteRequests[0] as object), userId: "arbitrary", role: "ADMIN", finalTotal: 1
+      } })
+      expect(rejected.status()).toBe(422)
+      expect(quoteRequests).toHaveLength(1)
+
+      await endInput.fill(maintenanceEnd)
+      await expect(page.getByText(/La maquinaria no está disponible para el intervalo solicitado/)).toHaveCount(0)
+      quoteStatus = 503
+      await send.click()
+      await expect(page.getByText("El servicio no está disponible temporalmente.")).toBeVisible()
+
+      quoteStatus = 201
+      await send.click()
+      await expect(page.getByRole("button", { name: "Enviando…" })).toBeDisabled()
+      await location.press("Enter")
+      await expect.poll(() => quoteRequests.length).toBe(3)
+      finishQuote()
+      await expect(page.getByRole("heading", { name: "Solicitud de cotización enviada" })).toBeVisible()
+      await expect(page.getByText("COT-TEST-1")).toBeVisible()
+      await expect(page.getByRole("link", { name: "Ver mis cotizaciones" })).toHaveAttribute("href", "/cliente/cotizaciones")
+      expect(quoteRequests).toHaveLength(3)
+    })
   } finally {
+    finishQuote()
     completeRegistration()
     releaseStale()
     await new Promise<void>((resolve, reject) => { server.close(error => error ? reject(error) : resolve()); server.closeAllConnections() })
