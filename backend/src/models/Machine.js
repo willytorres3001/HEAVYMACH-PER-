@@ -1,0 +1,10 @@
+﻿import { Schema, timestamps, model, objectId, cents } from './helpers.js';
+import { MACHINE_STATUSES } from '../constants/statuses.js';
+const schema = new Schema({
+  code: { type: String, required: true, trim: true, uppercase: true, maxlength: 40 }, name: { type: String, required: true, trim: true, maxlength: 160 }, categoryId: { type: objectId, ref: 'Category', required: true }, brand: { type: String, required: true, trim: true, maxlength: 80 }, model: { type: String, required: true, trim: true, maxlength: 100 }, serialNumber: { type: String, required: true, trim: true, uppercase: true, maxlength: 100 },
+  year: { type: Number, required: true, min: 1900, validate: [{ validator: Number.isInteger, message: 'El año debe ser entero.' }, { validator: (value) => value <= new Date().getFullYear() + 1, message: 'El año no puede superar el próximo año.' }] }, powerHP: { type: Number, min: 0 }, operatingWeight: { type: Number, min: 0 }, hourMeter: { type: Number, required: true, min: 0 }, dailyRateCents: { ...cents, required: true, min: 1 }, currency: { type: String, enum: ['PEN'], default: 'PEN' }, location: { type: String, required: true, trim: true, maxlength: 160 }, description: { type: String, required: true, trim: true, maxlength: 3000 },
+  images: { type: [{ type: String, trim: true, maxlength: 2048 }], default: [], validate: [(a) => a.length <= 12, 'Se permiten hasta 12 imÃ¡genes.'] }, operationalStatus: { type: String, enum: MACHINE_STATUSES, default: 'OPERATIONAL' }, active: { type: Boolean, default: true }, featured: { type: Boolean, default: false }, createdBy: { type: objectId, ref: 'User' }, updatedBy: { type: objectId, ref: 'User' },
+}, timestamps);
+schema.index({ code: 1 }, { unique: true }); schema.index({ serialNumber: 1 }, { unique: true }); schema.index({ categoryId: 1, active: 1 }); schema.index({ brand: 1, active: 1 }); schema.index({ operationalStatus: 1, active: 1 }); schema.index({ dailyRateCents: 1 }); schema.index({ featured: 1, active: 1 });
+export default model('Machine', schema, 'machines');
+

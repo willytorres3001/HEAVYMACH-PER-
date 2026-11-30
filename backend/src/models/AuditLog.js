@@ -1,0 +1,9 @@
+import { Schema, model, objectId } from './helpers.js';
+import { ACTOR_ROLES } from '../constants/roles.js';
+import { AUDIT_ACTIONS, AUDIT_RESOURCES } from '../constants/statuses.js';
+const forbiddenKey = /password|hash|token|authorization|credential|secret|uri|connectionstring/i;
+function safeAuditObject(value, depth = 0) { if (depth > 4 || value == null || typeof value !== 'object') return value; if (Array.isArray(value)) return value.slice(0, 50).map((item) => safeAuditObject(item, depth + 1)); const clean = {}; for (const [key, item] of Object.entries(value)) if (!forbiddenKey.test(key)) clean[key] = safeAuditObject(item, depth + 1); return clean; }
+const schema = new Schema({ actorId: { type: objectId, ref: 'User' }, actorRole: { type: String, enum: ACTOR_ROLES, required: true }, action: { type: String, enum: AUDIT_ACTIONS, required: true }, resourceType: { type: String, enum: AUDIT_RESOURCES, required: true }, resourceId: objectId, description: { type: String, required: true, trim: true, maxlength: 1000 }, changes: Schema.Types.Mixed, metadata: { type: Schema.Types.Mixed, validate: (v) => v == null || JSON.stringify(v).length <= 5000 }, ipAddress: { type: String, trim: true, maxlength: 64 }, userAgent: { type: String, trim: true, maxlength: 500 }, createdAt: { type: Date, default: Date.now } }, { versionKey: false, toJSON: { transform(_doc, ret) { ret.changes = safeAuditObject(ret.changes); ret.metadata = safeAuditObject(ret.metadata); return ret; } } });
+schema.pre('validate', function sanitize() { this.changes = safeAuditObject(this.changes); this.metadata = safeAuditObject(this.metadata); });
+schema.index({ actorId: 1, createdAt: -1 }); schema.index({ action: 1, createdAt: -1 }); schema.index({ resourceType: 1, resourceId: 1, createdAt: -1 }); schema.index({ createdAt: -1 });
+export default model('AuditLog', schema, 'audit_logs');

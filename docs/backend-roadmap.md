@@ -1,8 +1,8 @@
-# Hoja de ruta del backend
+﻿# Hoja de ruta del backend
 
-1. **Fase 1 — Configuración inicial y arquitectura base:** completada en esta entrega.
-2. **Fase 2 — Base de datos y modelos:** definir y validar esquemas con el equipo.
-3. **Fase 3 — Autenticación:** registro, inicio de sesión y JWT.
+1. **Fase 1 — Configuración inicial y arquitectura base:** completada.
+2. **Fase 2 — Base de datos y modelos:** implementada localmente; siete modelos, utilidades, pruebas offline y documentación. Las restricciones efectivas de índices en Atlas y reglas transaccionales quedan para las fases de servicios.
+3. **Fase 3 — Autenticación:** pendiente; registro, inicio de sesión y JWT.
 4. **Fase 4 — Usuarios, roles y permisos.**
 5. **Fase 5 — Categorías.**
 6. **Fase 6 — Maquinaria y disponibilidad.**
@@ -17,4 +17,4 @@
 15. **Fase 15 — Ampliación de pruebas.**
 16. **Fase 16 — Despliegue.**
 
-Las fases 2 a 16 están pendientes de revisión y autorización antes de su implementación.
+Las fases 3 a 16 siguen pendientes. No se implementó autenticación ni funcionalidad de negocio.
