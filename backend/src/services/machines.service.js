@@ -2,6 +2,7 @@ import Machine from '../models/Machine.js';
 import Category from '../models/Category.js';
 import Reservation from '../models/Reservation.js';
 import Maintenance from '../models/Maintenance.js';
+import MediaAsset from '../models/MediaAsset.js';
 import AppError from '../utils/AppError.js';
 import { solesToCents } from '../utils/money.js';
 import { parsePagination, safeSearch, validObjectIdOrThrow } from '../utils/query.js';
@@ -17,7 +18,7 @@ const activeCategory = async (CategoryModel, id, session) => {
   if (!(await query)) throw new AppError('La categoría no existe o está inactiva.', 422);
 };
 const sortFields = { createdAt: 'createdAt', dailyRate: 'dailyRateCents', price: 'dailyRateCents', name: 'name', year: 'year', brand: 'brand' };
-export function createMachinesService({ MachineModel = Machine, CategoryModel = Category, ReservationModel = Reservation, MaintenanceModel = Maintenance, withTransaction = withIntegrityTransaction, availability } = {}) {
+export function createMachinesService({ MachineModel = Machine, CategoryModel = Category, ReservationModel = Reservation, MaintenanceModel = Maintenance, MediaAssetModel = MediaAsset, withTransaction = withIntegrityTransaction, availability } = {}) {
   const availabilityForModels = availability ?? createAvailabilityService({ MachineModel, CategoryModel, ReservationModel, MaintenanceModel });
   return {
     async list(query, { internal = false } = {}) {
@@ -59,8 +60,9 @@ export function createMachinesService({ MachineModel = Machine, CategoryModel = 
       return { ...serializeMachine(row, { internal }), category: { _id: category._id, name: category.name, slug: category.slug } };
     },
     async create(input, actor, { admin = false } = {}) {
-      try { return await withTransaction('category-machine-integrity', async (session) => {
+      try { return await withTransaction(input.images?.length ? ['category-machine-integrity','media-machine-associations'] : 'category-machine-integrity', async (session) => {
         await activeCategory(CategoryModel, input.categoryId, session);
+        if(input.images?.length){const query=MediaAssetModel.find({url:{$in:input.images},status:{$ne:'ACTIVE'}}).select('_id');if((await query.session(session)).length)throw new AppError('Una imagen administrada está siendo eliminada o ya fue eliminada.',409);}
         const value = toStored(input); if (!admin) delete value.featured; value.active = true; value.createdBy = actor;
         const [row] = await MachineModel.create([value], { session }); return serializeMachine(row, { internal: true });
       }); } catch (e) { duplicate(e); }
@@ -70,8 +72,9 @@ export function createMachinesService({ MachineModel = Machine, CategoryModel = 
       if (value.active === false && !admin) throw new AppError('Solo ADMIN puede desactivar maquinaria.', 403);
       value.updatedBy = actor;
       try {
-        const guarded = input.categoryId || input.active !== undefined || input.operationalStatus !== undefined;
+        const guarded = input.categoryId || input.active !== undefined || input.operationalStatus !== undefined || input.images !== undefined;
         const write = async (session) => {
+          if(input.images?.length){const query=MediaAssetModel.find({url:{$in:input.images},status:{$ne:'ACTIVE'}}).select('_id');if((await query.session(session)).length)throw new AppError('Una imagen administrada está siendo eliminada o ya fue eliminada.',409);}
           if (input.categoryId) await activeCategory(CategoryModel, input.categoryId, session);
           if (input.active === true && !input.categoryId) {
             const current = await MachineModel.findById(id).session(session);
@@ -98,6 +101,7 @@ export function createMachinesService({ MachineModel = Machine, CategoryModel = 
         const locks = [
           ...(input.categoryId || input.active !== undefined ? ['category-machine-integrity'] : []),
           ...(guarded ? [`machine:${id}`] : []),
+          ...(input.images !== undefined ? ['media-machine-associations'] : []),
         ];
         return guarded ? await withTransaction(locks, write) : await write();
       } catch (e) { duplicate(e); }

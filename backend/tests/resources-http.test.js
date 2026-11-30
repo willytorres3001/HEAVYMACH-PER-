@@ -19,7 +19,7 @@ function app() {
     machines: { create: async (_body, _actor, options) => { machineCreates += 1; return { internal: options.admin }; } },
     categories: { create: async (body) => { categoryCreates += 1; return body; } },
   });
-  return Object.assign(createApp({ apiRoutes: createResourceRouter({ controller, authenticate: auth }) }), {
+  return Object.assign(createApp({ apiRoutes: createResourceRouter({ controller, authenticate: auth, audit: { record: async () => ({}) } }) }), {
     counters: { get machineCreates() { return machineCreates; }, get categoryCreates() { return categoryCreates; } },
   });
 }

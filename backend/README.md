@@ -90,3 +90,15 @@ ADMIN, STAFF y CLIENT son roles autenticados. El registro público solo crea CLI
 ## Estado actual
 
 Fases 1–6: configuración, modelos, autenticación JWT, gestión de usuarios, categorías, maquinaria y consulta de disponibilidad implementados localmente. La auditoría real, cotizaciones, reservas, mantenimiento completo y fases posteriores siguen pendientes. Las pruebas automatizadas usan mocks; no verifican concurrencia real ni requieren Atlas.
+
+## Dashboard, reportes y almacenamiento
+
+El dashboard usa agregaciones y separa métricas actuales de métricas por período. El dashboard CLIENT limita las consultas a la identidad autenticada. Las cifras financieras son importes de reservas/costos registrados, no pagos, facturación ni utilidad neta. Los reportes aplican rangos acotados y CSV limita exportaciones a 5000 filas.
+
+Las imágenes se suben a Cloudinary mediante `POST /api/uploads/images`, campo multipart `image`. Configura `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET`; son opcionales para iniciar el backend. `UPLOAD_MAX_SIZE_MB` tiene default 5 y máximo 10. No se hacen llamadas reales al proveedor durante pruebas.
+
+## Auditoría y pruebas
+
+Las mutaciones auditadas guardan solo campos permitidos; errores de escritura de auditoría se propagan como error aunque la mutación de negocio ya haya terminado. Por eso la auditoría de ruta no es atómica con las transacciones previas y debe reconciliarse operacionalmente. Los registros no tienen endpoints de edición/borrado, pero eso no equivale a inmutabilidad de base de datos.
+
+Ejecuta `npm test` y `npm audit` desde esta carpeta. Las pruebas con dobles de servicios y Cloudinary no prueban concurrencia real ni sustituyen una suite de integración sobre un replica set MongoDB aislado.

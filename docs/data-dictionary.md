@@ -120,3 +120,7 @@ La colección soporta los candados de último administrador activo y de categor�
 | `reservations` | `quoteId`, `userId`, `machineId`, `startDate`, `endDate`, `rentalDays`, `totalCents`, `status`, `cancellationRequests[]` | `quoteId` único; el total se copia de la cotización aceptada; historial de cancelaciones preservado. |
 | `maintenances` | `machineId`, `type`, `startDate`, `endDate`, `description`, `costCents`, `status`, `startedAt`, `completedAt` | Importes en céntimos; intervalos semiabiertos; estado operativo de la máquina se sincroniza en transacción al iniciar/cerrar. |
 | `integritylocks` | `_id`, `version` | `_id=machine:<ObjectId>` serializa mutaciones de capacidad por máquina; incremento dentro de transacción replica set. |
+
+## MediaAsset — media_assets
+
+Registra únicamente imágenes gestionadas por HeavyMach en Cloudinary; MongoDB almacena metadatos, nunca bytes. `publicId` es único, `url` es la URL HTTPS, y se guardan formato, tamaño, dimensiones, usuario creador, estado (`ACTIVE`, `DELETING`, `DELETED`) y marcas de tiempo. La eliminación comprueba asociaciones con `Machine.images` bajo un candado compartido y conserva el registro histórico. Índice único en `publicId` e índice por estado/fecha.

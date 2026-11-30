@@ -16,7 +16,7 @@ const duplicate = (error) => { if (error?.code === 11000) throw new AppError('La
 const populateQuote = (query, admin) => query.populate({ path: 'machineId', select: 'name brand model code' }).populate(admin ? { path: 'userId', select: 'firstName lastName email' } : { path: 'userId', select: 'firstName lastName' });
 const effectiveStatus = (quote, now) => quote.status === 'QUOTED' && quote.validUntil && quote.validUntil < now ? 'EXPIRED' : quote.status;
 
-export function createQuotesService({ QuoteModel = Quote, MachineModel = Machine, UserModel = User, availability = availabilityService, now = () => new Date() } = {}) {
+export function createQuotesService({ QuoteModel = Quote, MachineModel = Machine, UserModel = User, availability = availabilityService, now = () => new Date(), withTransaction = withIntegrityTransaction } = {}) {
   const persistExpired = async (quote, currentTime = now()) => QuoteModel.findOneAndUpdate({ _id: quote._id, status: 'QUOTED', validUntil: { $lt: currentTime } }, { $set: { status: 'EXPIRED' } }, { new: true, runValidators: true });
   return {
     async create(input, userId) {
@@ -93,7 +93,7 @@ export function createQuotesService({ QuoteModel = Quote, MachineModel = Machine
       if (!quote) throw new AppError('Cotización no encontrada.', 404);
       if (quote.status !== 'QUOTED') throw new AppError('Solo se puede decidir una cotización vigente.', 409);
       if (quote.validUntil < now()) { await persistExpired(quote); throw new AppError('La cotización venció y no puede aceptarse.', 409); }
-      if (decision === 'ACCEPTED') return withIntegrityTransaction(`machine:${quote.machineId}`, async (session) => {
+      if (decision === 'ACCEPTED') return withTransaction(`machine:${quote.machineId}`, async (session) => {
         try { assertFutureBusinessDate(formatBusinessDate(quote.startDate)); } catch { throw new AppError('El período de la cotización ya comenzó o finalizó.', 409); }
         const check = await availability.check({ machineId: quote.machineId, startDate: formatBusinessDate(quote.startDate), endDate: formatBusinessDate(quote.endDate), session });
         if (!check.available) throw new AppError('La maquinaria ya no está disponible para el período cotizado.', 409, { reason: [check.reason] });

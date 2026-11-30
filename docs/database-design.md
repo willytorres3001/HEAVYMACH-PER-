@@ -84,3 +84,5 @@ sequenceDiagram
   L->>DB: Comprobar intervalos luego de A
   DB-->>B: Confirmar si no hay conflicto
 ```
+
+`MediaAsset` añade la colección `media_assets` con `publicId` único y estado/fecha para las imágenes propias. La asociación continúa compatible con `Machine.images` (URLs). La creación/edición de máquinas y la eliminación coordinan el vínculo mediante el candado `media-machine-associations`; la llamada remota a Cloudinary se realiza fuera de la transacción y se compensa restaurando estado si falla. No se ejecuta `syncIndexes`.

@@ -6,3 +6,4 @@ export { default as Reservation } from './Reservation.js';
 export { default as Maintenance } from './Maintenance.js';
 export { default as AuditLog } from './AuditLog.js';
 export { default as IntegrityLock } from './IntegrityLock.js';
+export { default as MediaAsset } from './MediaAsset.js';

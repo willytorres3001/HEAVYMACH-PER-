@@ -1,0 +1,6 @@
+import {asyncHandler} from '../utils/asyncHandler.js';
+import {sendSuccess} from '../utils/apiResponse.js';
+import {uploadsService} from '../services/uploads.service.js';
+import {auditRequest} from '../utils/auditRequest.js';
+export function createUploadsController({service=uploadsService,audit=auditRequest}={}){return {create:asyncHandler(async(req,res)=>{const asset=await service.upload(req.file,req.user._id);await audit(req,{action:'CREATE',resourceType:'UPLOAD',resourceId:asset._id,description:'Imagen de maquinaria subida.',changes:{after:{url:asset.url,publicId:asset.publicId,format:asset.format,bytes:asset.bytes,status:'ACTIVE'}}});return sendSuccess(res,{message:'Imagen subida correctamente.',data:{id:asset._id,url:asset.url,publicId:asset.publicId,format:asset.format,width:asset.width,height:asset.height},statusCode:201});}),remove:asyncHandler(async(req,res)=>{const asset=await service.remove(req.params.id);await audit(req,{action:'DEACTIVATE',resourceType:'UPLOAD',resourceId:asset._id,description:'Imagen de maquinaria eliminada del proveedor.',changes:{after:{status:'DELETED'}}});return sendSuccess(res,{message:'Imagen eliminada correctamente.',data:asset});})};}
+export const uploadsController=createUploadsController();

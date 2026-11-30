@@ -20,6 +20,10 @@ const envSchema = z.object({
   AUTH_LOGIN_WINDOW_MS: z.coerce.number().int().min(60000).max(86400000).default(900000),
   AUTH_REGISTER_LIMIT: z.coerce.number().int().min(1).max(100).default(5),
   AUTH_REGISTER_WINDOW_MS: z.coerce.number().int().min(60000).max(604800000).default(3600000),
+  CLOUDINARY_CLOUD_NAME: z.string().trim().optional(),
+  CLOUDINARY_API_KEY: z.string().trim().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
+  UPLOAD_MAX_SIZE_MB: z.coerce.number().int().min(1).max(10).default(5),
 });
 
 export function loadEnv(source = process.env) {

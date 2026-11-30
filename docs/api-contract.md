@@ -118,3 +118,23 @@ ObjectId inválido y datos de entrada inválidos: 422. Recurso invisible/inexist
 - `npm.cmd run seed:admin`: crea el primer ADMIN si el correo no existe; manual.
 
 El candado de integridad usa transacciones y requiere un replica set o clúster compatible con transacciones, como Atlas. Los tests mock no demuestran concurrencia real. La unicidad efectiva de índices y configuración de transacciones deben verificarse en el entorno de despliegue. No se ha ejecutado ningún seed en esta fase.
+
+## Dashboard, archivos, reportes y auditoría (fases 10-12)
+
+| Método | Ruta | Acceso | Resultado |
+|---|---|---|---|
+| GET | `/dashboard/stats` | ADMIN, STAFF | Indicadores actuales, conteos del período y series mensuales. `startDate` y `endDate` deben enviarse juntos; default: mes comercial actual Lima. |
+| GET | `/dashboard/my` | CLIENT | Conteos y actividad reciente del usuario autenticado. |
+| POST | `/uploads/images` | ADMIN, STAFF | `multipart/form-data`, campo `image`, JPEG/PNG/WebP. Devuelve asset y URL segura. |
+| DELETE | `/uploads/images/:id` | ADMIN | Elimina asset propio solo si no está asociado a maquinaria. |
+| GET | `/reports/operational` | ADMIN, STAFF | Resumen operativo filtrable por período, categoría, máquina y ubicación. |
+| GET | `/reports/financial` | ADMIN | Importes contratados/completados/cancelados y costos de mantenimiento; no representa cobros ni utilidad. |
+| GET | `/reports/reservations` | ADMIN, STAFF | Listado paginado con filtros por estado, usuario, máquina, categoría, fechas y código. |
+| GET | `/reports/reservations/export` | ADMIN, STAFF | CSV UTF-8 con los filtros del reporte, máximo 5000 filas. |
+| GET | `/reports/financial/export` | ADMIN | CSV financiero UTF-8, máximo 5000 filas. |
+| GET | `/audit-logs` | ADMIN | Listado paginado y filtrable; orden predeterminado `createdAt` descendente. |
+| GET | `/audit-logs/:id` | ADMIN | Detalle seguro de auditoría. No hay rutas de modificación o borrado. |
+
+Los importes se suman en céntimos. El financiero atribuye confirmaciones a `confirmedAt`, alquileres en curso a `startedAt`, alquileres y mantenimientos terminados a `completedAt`, y cancelaciones a `cancelledAt`. Uso operativo cuenta días comerciales realmente transcurridos dentro del período, recortando el intervalo de alquiler a sus fechas solicitadas; no equivale a días reservados. CSV neutraliza prefijos de fórmula en textos y escapa comillas, comas y saltos de línea. STAFF nunca recibe el objeto financiero global.
+
+Cloudinary es opcional para arrancar. Sin credenciales, la subida devuelve error controlado. La eliminación usa estados persistentes para recuperar `ACTIVE` si falla el proveedor; por ser dos sistemas separados no es atómica.

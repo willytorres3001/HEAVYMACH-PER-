@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import {parseBusinessDate} from '../utils/dates.js';
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'El identificador no es válido.');
-const businessDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha debe tener formato YYYY-MM-DD.');
+const businessDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'La fecha debe tener formato YYYY-MM-DD.').refine((value)=>{try{parseBusinessDate(value);return true;}catch{return false;}},'La fecha de calendario no existe.');
 const text = (min, max) => z.string().trim().min(min).max(max);
 const money = z.number().finite().min(0).max(Number.MAX_SAFE_INTEGER / 100);
 const search = z.string().trim().max(100).optional();
