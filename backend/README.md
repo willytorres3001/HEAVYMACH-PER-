@@ -20,6 +20,12 @@ Variables disponibles:
 | `PORT` | Puerto HTTP; valor local predeterminado `5000` |
 | `MONGODB_URI` | URI obligatoria de MongoDB |
 | `FRONTEND_URL` | Origen permitido para CORS |
+| `JWT_SECRET` | Secreto aleatorio de al menos 32 bytes; obligatorio fuera de `test` |
+| `JWT_EXPIRES_IN` | Duración del access token, por ejemplo `1h` |
+| `JWT_ISSUER` / `JWT_AUDIENCE` | Emisor y audiencia validados por JWT |
+| `BCRYPT_ROUNDS` | Factor bcrypt entre 8 y 14; predeterminado 12 |
+| `AUTH_LOGIN_LIMIT` / `AUTH_LOGIN_WINDOW_MS` | Límite login por IP y ventana en milisegundos |
+| `AUTH_REGISTER_LIMIT` / `AUTH_REGISTER_WINDOW_MS` | Límite registro por IP y ventana en milisegundos |
 
 ## Ejecutar desde PowerShell
 
@@ -33,9 +39,29 @@ npm.cmd run dev
 
 Para producción local: `npm.cmd start`. Pruebas: `npm.cmd test`. El servidor valida el entorno y espera una conexión correcta con MongoDB antes de escuchar solicitudes.
 
-## Endpoint disponible
+Genera `JWT_SECRET` localmente sin compartirlo ni pegarlo en el repositorio:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+```
+
+Pega el resultado solo en el `backend/.env` local. No se imprime por la aplicación. El backend no tiene un secreto JWT predeterminado.
+
+## Endpoints disponibles
 
 `GET http://localhost:5000/api/health` informa la disponibilidad de la API y de MongoDB. Devuelve HTTP 200 cuando MongoDB está conectado y HTTP 503 cuando no está disponible.
+
+- `POST /api/auth/register`: alta pública de clientes; no emite token.
+- `POST /api/auth/login`: verifica bcrypt y devuelve `data.accessToken` y `data.user`.
+- `GET /api/auth/me`: perfil asociado al bearer token actual.
+
+El access token se firma con HS256 y se vuelve a validar contra la cuenta actual en cada ruta protegida. Desactivar una cuenta bloquea su token inmediatamente; cambiar contraseña invalida tokens previos según su claim `iat`. No hay refresh token ni revocación individual: cerrar sesión en NextAuth elimina la sesión del cliente, pero una copia del JWT puede vivir hasta que expire.
+
+El frontend NextAuth debe intercambiar credenciales con el backend y conservar `accessToken` en su sesión del lado servidor. No se recomienda `localStorage` ni exponer el token a componentes cliente. `NEXTAUTH_SECRET` y `JWT_SECRET` son independientes.
+
+Rate limit inicial: login 10 intentos por IP cada 15 minutos; registro 5 por IP cada hora. Usa memoria local y cada instancia mantiene contadores separados. En un proxy como Render, configura `trust proxy` solo con el número de saltos conocido de la plataforma; no confíes indiscriminadamente en `X-Forwarded-For`.
+
+Pruebas locales: `npm.cmd test`. Crear un administrador manualmente: establece `ADMIN_FIRST_NAME`, `ADMIN_LAST_NAME` y `ADMIN_EMAIL` en la sesión PowerShell, luego ejecuta `npm.cmd run seed:admin`; el script pide la contraseña sin mostrarla y no cambia cuentas existentes. No se ejecuta automáticamente.
 
 ## Arquitectura
 
@@ -43,8 +69,8 @@ El backend es un monolito modular con capas de rutas, controladores, servicios, 
 
 ## Roles previstos
 
-ADMIN, STAFF y CLIENT son roles autenticados previstos para fases futuras. Los visitantes podrán consultar los recursos públicos que se definan más adelante. La autenticación y autorización aún no están implementadas.
+ADMIN, STAFF y CLIENT son roles autenticados. El registro público solo crea CLIENT. La autorización revisa el rol actual almacenado en MongoDB.
 
 ## Estado actual
 
-Fase 1: configuración, conexión a base de datos, endpoint de salud, manejo base de errores, documentación y pruebas iniciales. Los demás módulos y endpoints permanecen pendientes.
+Fases 1 y 2: configuración, modelos, utilidades, documentación y pruebas base. Fase 3: autenticación, JWT y protección de rutas implementados. El CRUD de usuarios y los módulos de negocio permanecen pendientes.

@@ -4,7 +4,7 @@
 
 - Rutas bajo `/api`, nombres ingleses, sustantivos plurales.
 - Éxito: `{ "success": true, "message": "Operación realizada correctamente", "data": {} }`.
-- Error: `{ "success": false, "message": "...", "errors": [] }` cuando haya validaciones.
+- Error: `{ "success": false, "message": "...", "errors": { "campo": ["detalle"] } }` cuando haya validaciones.
 - Paginación: `{ "page": 1, "limit": 20, "total": 0, "totalPages": 0 }` dentro de `pagination`.
 - Importes públicos PEN en soles; fechas comerciales `YYYY-MM-DD` en America/Lima; timestamps ISO 8601 UTC.
 
@@ -14,7 +14,7 @@
 |---|---|---|---|
 | GET | `/api/health` | Estado API y conexión MongoDB sin datos sensibles | 200 disponible, 503 desconectada |
 
-Todos los DTO y endpoints siguientes son planificados, no implementados.
+Los DTO de negocio y endpoints siguientes son planificados, no implementados.
 
 ## DTO previstos
 
@@ -57,4 +57,20 @@ Todos los DTO y endpoints siguientes son planificados, no implementados.
 | PREVENTIVE / CORRECTIVE | Preventivo / Correctivo |
 | SCHEDULED / IN_PROGRESS / COMPLETED / CANCELLED | Programado / En curso / Completado / Cancelado |
 
-ADMIN administra usuarios, roles y recursos, reportes, auditoría y configuración. STAFF gestiona maquinaria, cotizaciones, reservas y mantenimiento, consulta categorías y reportes operativos. CLIENT gestiona perfil, cotizaciones y reservas propias. Visitantes consultan catálogo. Autenticación y permisos aún no están implementados. El frontend puede continuar usando datos simulados con estos nombres.
+ADMIN administra usuarios, roles y recursos, reportes, auditoría y configuración. STAFF gestiona maquinaria, cotizaciones, reservas y mantenimiento, consulta categorías y reportes operativos. CLIENT gestiona perfil, cotizaciones y reservas propias. Visitantes consultan catálogo. El CRUD administrativo y los módulos de negocio siguen pendientes.
+
+## Autenticación (implementada)
+
+| Método | Ruta | Acceso | Resultado |
+|---|---|---|---|
+| POST | `/api/auth/register` | Público | 201, crea CLIENT activo; no entrega token |
+| POST | `/api/auth/login` | Público | 200, devuelve access token y usuario seguro |
+| GET | `/api/auth/me` | Bearer JWT | 200, usuario autenticado actual |
+
+Registro acepta `firstName`, `lastName`, `email`, `password` y opcionalmente `phone`, `companyName`, `documentType`, `documentNumber`. Rechaza propiedades adicionales (incluidos `role` y `active`), normaliza email y requiere password de 8 a 72 bytes UTF-8. El rol asignado siempre es CLIENT.
+
+Login recibe email y password. En éxito: `data: { "accessToken": "<JWT>", "tokenType": "Bearer", "expiresIn": 3600, "user": { "_id": "...", "firstName": "Luis", "lastName": "Garcia", "email": "cliente@example.com", "role": "CLIENT", "active": true } }`. `expiresIn` depende de `JWT_EXPIRES_IN`; 3600 ejemplifica `1h`. Credenciales incorrectas comparten HTTP 401 y mensaje. Cuenta inactiva responde 403.
+
+`/me` requiere `Authorization: Bearer <accessToken>` y no acepta ID del cliente. Token ausente/inválido/expirado o usuario inactivo: 401. Rol insuficiente en rutas futuras: 403. Registro duplicado: 409 (revela existencia; decisión aceptada para el prototipo). Rate limit excedido: 429. Errores Zod: 422 con `errors` como mapa de campo a mensajes.
+
+El backend firma HS256 con `iss`, `aud`, `sub`, `iat` y `exp`; `JWT_SECRET` es independiente de `NEXTAUTH_SECRET`. NextAuth debe conservar `data.accessToken` del lado servidor; no usar localStorage como estrategia recomendada. Al expirar, limpiar sesión y solicitar login; no existe refresh ni revocación individual.
