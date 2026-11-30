@@ -12,15 +12,15 @@ export function createResourcesController({ users = usersService, categories = c
     userGet: asyncHandler(async (req, res) => sendSuccess(res, { message: 'Usuario obtenido.', data: await users.get(req.params.id) })),
     userCreate: asyncHandler(async (req, res) => sendSuccess(res, { message: 'Usuario creado.', data: await users.create(req.validated.body), statusCode: 201 })),
     userUpdate: asyncHandler(async (req, res) => {
-      return sendSuccess(res, { message: 'Usuario actualizado.', data: await users.update(req.params.id, req.validated.body) });
+      return sendSuccess(res, { message: 'Usuario actualizado.', data: await users.update(req.params.id, req.validated.body, req.user._id, req.user.role) });
     }),
     userRole: asyncHandler(async (req, res) => {
       if (req.params.id === req.user._id && req.validated.body.role !== 'ADMIN') throw Object.assign(new Error('No puede cambiar su propio rol.'), { statusCode: 409 });
-      return sendSuccess(res, { message: 'Rol actualizado.', data: await users.changeRole(req.params.id, req.validated.body.role) });
+      return sendSuccess(res, { message: 'Rol actualizado.', data: await users.changeRole(req.params.id, req.validated.body.role, req.user._id, req.user.role) });
     }),
     userStatus: asyncHandler(async (req, res) => {
       if (req.params.id === req.user._id && req.validated.body.active === false) throw Object.assign(new Error('No puede desactivar su propia cuenta.'), { statusCode: 409 });
-      return sendSuccess(res, { message: 'Estado actualizado.', data: await users.changeStatus(req.params.id, req.validated.body.active) });
+      return sendSuccess(res, { message: 'Estado actualizado.', data: await users.changeStatus(req.params.id, req.validated.body.active, req.user._id, req.user.role) });
     }),
     categoriesList: asyncHandler(async (req, res) => { const result = await categories.list(req.query, { admin: req.user?.role === 'ADMIN' }); return sendPaginated(res, { message: 'Categorías obtenidas.', data: result.rows, ...result }); }),
     categoryGet: asyncHandler(async (req, res) => sendSuccess(res, { message: 'Categoría obtenida.', data: await categories.get(req.params.id, { admin: req.user?.role === 'ADMIN' }) })),

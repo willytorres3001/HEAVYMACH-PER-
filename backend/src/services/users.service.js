@@ -5,6 +5,7 @@ import { hashPassword, comparePassword } from '../utils/password.js';
 import { parsePagination, safeSearch, validObjectIdOrThrow } from '../utils/query.js';
 import { serializeUser, serializeUserProfile } from '../utils/serializers.js';
 import { withIntegrityTransaction } from '../utils/integrityTransaction.js';
+import { recordTransactionalAudit } from '../utils/transactionalAudit.js';
 
 const fields = ['firstName', 'lastName', 'email', 'phone', 'companyName', 'documentType', 'documentNumber'];
 const updatesFrom = (input, allowed = fields) => Object.fromEntries(Object.entries(input).filter(([key]) => allowed.includes(key)));
@@ -49,7 +50,7 @@ export function createUsersService({ UserModel = User, passwordHasher = hashPass
       try { const user = await UserModel.create({ ...input, email, password: await passwordHasher(input.password, Number(process.env.BCRYPT_ROUNDS ?? 12)), role: input.role ?? ROLES.CLIENT, active: true }); return serializeUser(user); }
       catch (error) { duplicate(error); }
     },
-    async update(id, input) {
+    async update(id, input, actorId, actorRole) {
       validObjectIdOrThrow(id);
       const patch = updatesFrom(input, [...fields, 'role', 'active']);
       try {
@@ -64,14 +65,15 @@ export function createUsersService({ UserModel = User, passwordHasher = hashPass
             if (activeAdminCount <= 1) throw new AppError('Debe permanecer al menos un administrador activo.', 409);
           }
           const user = await UserModel.findByIdAndUpdate(id, { $set: patch }, { new: true, runValidators: true, ...(session ? { session } : {}) });
+          if (session && (patch.role !== undefined || patch.active !== undefined)) await recordTransactionalAudit(session, { actorId, actorRole, action: patch.role !== undefined ? 'ROLE_CHANGE' : patch.active ? 'ACTIVATE' : 'DEACTIVATE', resourceType: 'USER', resourceId: user._id, description: 'Rol o estado de usuario modificado.', before, after: user });
           return serializeUser(user);
         };
         return guarded ? await withTransaction('active-admin-integrity', write) : await write();
       }
       catch (error) { duplicate(error); }
     },
-    async changeRole(id, role) { return this.update(id, { role }); },
-    async changeStatus(id, active) { return this.update(id, { active }); },
+    async changeRole(id, role, actorId, actorRole) { return this.update(id, { role }, actorId, actorRole); },
+    async changeStatus(id, active, actorId, actorRole) { return this.update(id, { active }, actorId, actorRole); },
   };
 }
 export const usersService = createUsersService();

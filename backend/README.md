@@ -19,7 +19,7 @@ La API escucha en `PORT` (default 5000) y enlaza `0.0.0.0`. MongoDB debe soporta
 - `npm run test:integration`: suite aislada opcional, solo acepta bases `heavymach_test` o `heavymach_test_<suffix>` y requiere `NODE_ENV=test`.
 - `npm run verify:models`: modelos e índices declarados, sin sincronizar índices en Atlas.
 - `npm run seed:admin`, `npm run seed:categories`: scripts manuales existentes.
-- `npm run seed:demo`: preview por defecto. Aplicar requiere `--apply`, `SEED_DEMO_CONFIRM=HEAVYMACH-DEMO-ONLY`, base URI `heavymach_db`; opcionalmente `DEMO_USERS_JSON` con seis cuentas `.test` (1 ADMIN, 2 STAFF, 3 CLIENT), contraseñas distintas. Solo crea cuentas/categorías/máquinas ausentes (hasta 8/16), no edita ni reactiva documentos existentes y no crea historial comercial. Nunca se ejecutó aquí.
+- `npm run seed:demo`: preview por defecto. Aplicar requiere `--apply`, `SEED_DEMO_CONFIRM=HEAVYMACH-DEMO-ONLY`, base URI `heavymach_db`; opcionalmente `DEMO_USERS_JSON` con seis cuentas `.test` (1 ADMIN, 2 STAFF, 3 CLIENT), contraseñas distintas. Solo crea cuentas/categorías/máquinas ausentes (hasta 8/16), no edita ni reactiva documentos existentes y no crea historial comercial. Nunca se ejecutó aquí. Usa `images: []`; el frontend debe mostrar placeholders.
 - `npm run generate:postman`: regenera la colección y entorno desde OpenAPI.
 
 No ejecutes seeds contra una base compartida sin revisar URI y confirmación. No hay seeds en el arranque.
@@ -32,8 +32,8 @@ Cloudinary es opcional para arrancar. Las credenciales viven únicamente en vari
 
 ## Limitaciones verificadas
 
-Los cambios auditados escriben su evento después de persistir la mutación. Si falla el audit write se emite el log estructurado `audit_write_failed` y se conserva la respuesta exitosa, evitando un 500 engañoso; reconciliación requiere revisar logs y recurso. No existe outbox/retry, y la auditoría no comparte todas las sesiones transaccionales de negocio.
+Los cambios de rol/estado de usuario y los cambios de estado de reserva guardan su auditoría en la misma sesión que la mutación. Las demás mutaciones auditadas conservan el registro posterior mediante middleware o controlador: un fallo emite `audit_write_failed` (para middleware) y no devuelve un 500 engañoso. Requieren todavía migrar a auditoría transaccional la aceptación de cotización, creación/conversión de reserva y operaciones de mantenimiento/maquinaria; no existe outbox/retry.
 
-Las pruebas comunes usan dobles. La suite opcional comprueba índice único y rollback básico en una base aislada, pero no modela toda la concurrencia de reservas/mantenimiento. No se ejecutaron Atlas, Cloudinary, Render ni Vercel.
+Las pruebas comunes usan dobles. La suite opcional comprueba índice único y rollback básico en una base aislada, pero aún no implementa los escenarios de concurrencia comercial descritos en el cierre. `MONGODB_TEST_URI` no estaba disponible, por lo que no se probó MongoDB real. No se ejecutaron Atlas, Cloudinary, Render ni Vercel.
 
 Ver [contrato API](../docs/api-contract.md), [integración frontend](../docs/frontend-integration.md), [despliegue](../docs/deployment.md) y [roadmap](../docs/backend-roadmap.md).

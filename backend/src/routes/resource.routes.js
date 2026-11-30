@@ -18,8 +18,8 @@ export function createResourceRouter({ controller = c, authenticate = defaultAut
   router.post('/users', authenticate, admin, validateRequest(adminUserCreateSchema), auditFor({action:'CREATE',resourceType:'USER',description:'Usuario creado administrativamente.'}), controller.userCreate);
   router.get('/users/:id', authenticate, admin, controller.userGet);
   router.patch('/users/:id', authenticate, admin, validateRequest(adminUserUpdateSchema), auditFor({action:'UPDATE',resourceType:'USER',description:'Datos de usuario actualizados.'}), controller.userUpdate);
-  router.patch('/users/:id/role', authenticate, admin, validateRequest(roleSchema), auditFor({action:'ROLE_CHANGE',resourceType:'USER',description:'Rol de usuario modificado.'}), controller.userRole);
-  router.patch('/users/:id/status', authenticate, admin, validateRequest(statusSchema), auditFor({action:(req)=>req.validated.body.active?'ACTIVATE':'DEACTIVATE',resourceType:'USER',description:'Estado de usuario modificado.'}), controller.userStatus);
+  router.patch('/users/:id/role', authenticate, admin, validateRequest(roleSchema), auditFor({action:'ROLE_CHANGE',resourceType:'USER',description:'Rol de usuario modificado.',transactional:true}), controller.userRole);
+  router.patch('/users/:id/status', authenticate, admin, validateRequest(statusSchema), auditFor({action:(req)=>req.validated.body.active?'ACTIVATE':'DEACTIVATE',resourceType:'USER',description:'Estado de usuario modificado.',transactional:true}), controller.userStatus);
   router.get('/categories', optionalAuth, controller.categoriesList);
   router.get('/categories/:id', optionalAuth, controller.categoryGet);
   router.post('/categories', authenticate, admin, validateRequest(categoryCreateSchema), auditFor({action:'CREATE',resourceType:'CATEGORY',description:'Categoría creada.'}), controller.categoryCreate);

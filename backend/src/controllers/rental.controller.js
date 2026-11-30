@@ -15,7 +15,7 @@ export function createRentalController({quotes=quotesService,reservations=reserv
  reservationOwnList:asyncHandler(async(req,res)=>{const x=await reservations.list(req.validated.query,{userId:req.user._id});return sendPaginated(res,{message:'Reservas obtenidas.',data:x.rows,...x});}),
  reservationAdminList:asyncHandler(async(req,res)=>{const x=await reservations.list(req.validated.query,{staff:true});return sendPaginated(res,{message:'Reservas obtenidas.',data:x.rows,...x});}),
  reservationGet:asyncHandler(async(req,res)=>sendSuccess(res,{message:'Reserva obtenida.',data:await reservations.get(req.params.id,{userId:req.user.role==='CLIENT'?req.user._id:undefined,staff:['ADMIN','STAFF'].includes(req.user.role)})})),
- reservationStatus:asyncHandler(async(req,res)=>sendSuccess(res,{message:'Estado de reserva actualizado.',data:await reservations.changeStatus(req.params.id,req.validated.body.status,req.validated.body,req.user._id)})),
+ reservationStatus:asyncHandler(async(req,res)=>sendSuccess(res,{message:'Estado de reserva actualizado.',data:await reservations.changeStatus(req.params.id,req.validated.body.status,req.validated.body,req.user._id,req.user.role)})),
  cancellationRequest:asyncHandler(async(req,res)=>sendSuccess(res,{message:'Solicitud de cancelación registrada.',data:await reservations.requestCancel(req.params.id,req.user._id,req.validated.body.reason)})),
  cancellationResolve:asyncHandler(async(req,res)=>sendSuccess(res,{message:'Solicitud de cancelación rechazada.',data:await reservations.resolveCancel(req.params.id,req.user._id,false)})),
  maintenanceCreate:asyncHandler(async(req,res)=>sendSuccess(res,{message:'Mantenimiento programado.',data:await maintenance.create(req.validated.body,req.user._id),statusCode:201})),

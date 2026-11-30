@@ -19,7 +19,7 @@ router.post('/reservations',auth,client,validate(reservationCreateSchema),auditF
 router.get('/reservations/me',auth,client,validate(reservationOwnQuerySchema,'query'),controller.reservationOwnList);
 router.get('/reservations',auth,staff,validate(reservationAdminQuerySchema,'query'),controller.reservationAdminList);
 router.get('/reservations/:id',auth,controller.reservationGet);
-router.patch('/reservations/:id/status',auth,staff,validate(reservationStatusSchema),auditFor({action:(req)=>req.validated.body.status==='CONFIRMED'?'CONFIRM':req.validated.body.status==='CANCELLED'?'CANCEL':'STATUS_CHANGE',resourceType:'RESERVATION',description:'Estado de reserva actualizado.'}),controller.reservationStatus);
+router.patch('/reservations/:id/status',auth,staff,validate(reservationStatusSchema),auditFor({action:(req)=>req.validated.body.status==='CONFIRMED'?'CONFIRM':req.validated.body.status==='CANCELLED'?'CANCEL':'STATUS_CHANGE',resourceType:'RESERVATION',description:'Estado de reserva actualizado.',transactional:true}),controller.reservationStatus);
 router.post('/reservations/:id/cancellation-requests',auth,client,validate(cancellationRequestSchema),auditFor({action:'CREATE',resourceType:'RESERVATION',description:'Solicitud de cancelación registrada.'}),controller.cancellationRequest);
 router.patch('/reservations/:id/cancellation-request',auth,staff,validate(cancellationResolutionSchema),auditFor({action:'STATUS_CHANGE',resourceType:'RESERVATION',description:'Solicitud de cancelación resuelta.'}),controller.cancellationResolve);
 router.post('/maintenance',auth,staff,validate(maintenanceCreateSchema),auditFor({action:'CREATE',resourceType:'MAINTENANCE',description:'Mantenimiento programado.'}),controller.maintenanceCreate);
