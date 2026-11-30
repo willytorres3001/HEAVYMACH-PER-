@@ -20,6 +20,7 @@ La API escucha en `PORT` (default 5000) y enlaza `0.0.0.0`. MongoDB debe soporta
 - `npm run verify:models`: modelos e índices declarados, sin sincronizar índices en Atlas.
 - `npm run seed:admin`, `npm run seed:categories`: scripts manuales existentes.
 - `npm run seed:demo`: preview por defecto. La aplicación requiere las seis cuentas privadas `.test` (1 ADMIN, 2 STAFF y 3 CLIENT), `--apply`, `SEED_DEMO_CONFIRM=HEAVYMACH-DEMO-ONLY` y un URI de `heavymach_db`. Crea categorías, máquinas, cotizaciones, reservas y mantenimientos que falten por código estable; omite códigos existentes y conflictos de integridad sin editar ni reactivar datos. No borra datos. Nunca se ejecutó aquí. Las máquinas usan `images: []`; el frontend debe mostrar placeholders.
+- `npm.cmd run seed:images`: preview por defecto; aplica imágenes a las máquinas `DEMO-` de la API publicada solo con `-- --apply --confirm`. No se conecta a MongoDB ni usa credenciales Cloudinary.
 
 ### Seed comercial de demostración
 
@@ -66,6 +67,36 @@ finally {
 ```
 
 Antes de aplicar, asegúrate de que `MONGODB_URI` apunte a la base objetivo aprobada `heavymach_db`; el script valida ese nombre, exige confirmación y bloquea producción por defecto. No pongas el URI ni contraseñas directamente en el historial de PowerShell.
+
+### Fotografías de máquinas demo en Cloudinary
+
+Coloca tus archivos locales en `backend/demo-images/` (esta carpeta está ignorada por Git). Se admite una imagen por categoría con extensión `.jpg`, `.jpeg`, `.png` o `.webp`, máximo 5 MiB cada una:
+
+| Archivo base | Categoría DEMO |
+| --- | --- |
+| `excavadora` | excavadoras |
+| `retroexcavadora` | retroexcavadoras |
+| `cargador-frontal` | cargadores frontales |
+| `bulldozer` | bulldozers |
+| `motoniveladora` | motoniveladoras |
+| `rodillo` | rodillos compactadores |
+| `grua` | grúas |
+| `minicargador` | minicargadores |
+
+Desde PowerShell, cambia a `backend` y previsualiza. La vista consulta la API, muestra archivos faltantes y no pide contraseña ni escribe en la API:
+
+```powershell
+Set-Location C:\Users\Willy\Documents\GitHub\HEAVYMACH-PER-\backend
+npm.cmd run seed:images
+```
+
+Para aplicar, usa el comando interactivo siguiente. Escribe el correo del administrador DEMO cuando se solicite y la contraseña en el prompt sin eco; no pases secretos como argumentos o variables, y no se guardan en el manifiesto. La confirmación `--apply --confirm` es obligatoria:
+
+```powershell
+npm.cmd run seed:images -- --apply --confirm
+```
+
+La carga usa login y rutas de la API de Render. Solo acepta rol `ADMIN`, lee todas las páginas y solo selecciona códigos `DEMO-`. Mantiene las imágenes existentes, agrega la URL segura retornada por Cloudinary y confirma cada asociación con otro GET. No cambia otros campos. El archivo `backend/demo-images/.seed-demo-images.json` conserva únicamente huellas y resultado de carga para que una nueva ejecución no suba otra vez la misma fotografía. Si el proceso pierde la respuesta de una subida, registra un estado incierto y bloquea reintentos; comprueba primero Cloudinary antes de resolver manualmente ese estado. No borres el manifiesto durante una recuperación. La subida remota real debe ejecutarse desde tu equipo y no se ejecutó durante el desarrollo.
 - `npm run generate:postman`: regenera la colección y entorno desde OpenAPI.
 
 No ejecutes seeds contra una base compartida sin revisar URI y confirmación. No hay seeds en el arranque.
