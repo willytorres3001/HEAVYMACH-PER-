@@ -17,7 +17,7 @@ Las rutas se expresan respecto a `API_URL`, que ya incluye `/api`. Se espera JSO
 | --- | --- |
 | Salud y autenticación | `GET /health`, `POST /auth/register`, `POST /auth/login`, `GET /auth/me`. Login devuelve `{accessToken, user}` en `data`. Confirmar teléfono peruano, reglas de contraseña, vencimiento, mensajes y que registro fuerza CLIENT. |
 | Perfil y usuarios | `PATCH /users/me` con nombres, apellidos, email y teléfono. `PATCH /users/me/password` con `currentPassword` y `newPassword`. Confirmar listados, alta STAFF, edición, `PATCH /users/:id/role` con `role`, y `PATCH /users/:id/status` con `active`. Entregar solo campos públicos del usuario. |
-| Maquinaria y categorías | Confirmar CRUD y filtros `search`, `categoryId`, `brand`, `minRate`, `maxRate`, `sort`, `operationalStatus`, `page`, `limit`. La propuesta de gestión usa `scope=management` para incluir inactivos tras autorización. El listado público y `/:id/availability` consultan `startDate` y `endDate`. Disponibilidad devuelve `data.available` booleano. Confirmar `machineCount` y reactivación mediante PUT de categorías. |
+| Maquinaria y categorías | El contrato público verificado se describe en las secciones siguientes. Pendiente confirmar CRUD de gestión, `scope=management` para incluir inactivos tras autorización, `machineCount` y reactivación mediante PUT de categorías. |
 | Cotizaciones | Confirmar creación, listados global y propio, consulta por ID, `respond` con `finalTotal`, `staffObservations`, `validUntil`, `decision` con `ACCEPTED` o `REJECTED`, y `cancel`. Express determina estimaciones e importes finales, vigencia y propietarios. |
 | Reservas | Confirmar creación con `{quoteId}` desde una cotización aceptada, filtro por `quoteId`, listados, detalles, `status` y `cancel-request`. Para rechazar la solicitud se propone `{cancellationDecision: "REJECTED"}` en `status`. Evitar duplicados y resolver conflictos de concurrencia con 409. |
 | Mantenimientos | `GET/POST /maintenances` y `PATCH /maintenances/:id`. Confirmar validación de fechas, costos y conflictos con alquileres. |
@@ -30,7 +30,11 @@ Las fechas de alquiler se envían en `YYYY-MM-DD`. El intervalo es `[inicio, dev
 
 ## Listado público de maquinaria
 
-El frontend consulta `GET /api/machines?limit=100` en Render a través de su servicio de servidor. Swagger declara acceso público para el listado y admite credenciales opcionales. La consulta se comprobó sin autenticación. El máximo documentado de `limit` es 100.
+El servicio de servidor consulta `GET /api/machines` y `GET /api/categories` sin autenticación. El catálogo usa `pagination.page`, `limit`, `total` y `totalPages` devueltos por Render. El listado público verificado usa un límite predeterminado de 10 y las categorías se recorren en lotes de hasta 100.
+
+Los filtros de maquinaria son `search`, `categoryId`, `brand`, `location`, `operationalStatus`, `minPrice`, `maxPrice` y `featured`. La marca se compara por nombre completo sin distinguir mayúsculas. Los estados son `OPERATIONAL`, `MAINTENANCE` y `OUT_OF_SERVICE`. `featured` acepta `true` y `false`. El orden usa `sortBy` con `createdAt`, `name`, `dailyRate`, `year` o `brand`, y `sortOrder` con `asc` o `desc`.
+
+Los filtros y el orden viajan en la URL. Aplicar filtros vuelve a la primera página y Limpiar filtros restaura el catálogo inicial. Por ejemplo, `/maquinaria?sortBy=dailyRate&sortOrder=asc&page=2` conserva el orden por tarifa al navegar. El listado público no admite filtrar por disponibilidad en un intervalo.
 
 La respuesta verificada es `{ success, message, data, pagination }`. La tarjeta usa `_id`, `code`, `name`, `brand`, `location`, `dailyRate`, `images` y `operationalStatus`. Los registros públicos observados no incluyen `active`. Se respeta la selección que devuelve el listado público. Las fotos devueltas usan `res.cloudinary.com`. El catálogo muestra un aviso si la consulta falla y un estado vacío si `data` es un arreglo vacío.
 
@@ -44,7 +48,7 @@ La ficha distingue mediciones ausentes de un cero explícito. Muestra el peso si
 
 El formulario usa el BFF con `GET /api/backend/machines/{id}/availability?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`. Render permite la consulta pública y devuelve `available`, `reason`, las fechas, `rentalDays`, `dailyRate`, `estimatedRentalTotal` y `currency`. Esta vista muestra `available` y el motivo público cuando se reconoce. La devolución es el extremo excluido del intervalo y debe ser posterior al inicio. Aunque Render permite consultar intervalos históricos, el formulario de alquiler rechaza fechas pasadas según el día comercial de Lima.
 
-La consulta solo lee datos. El resultado se borra al editar las fechas y las respuestas canceladas se descartan. La cotización sigue deshabilitada en modo API. Los filtros, la paginación interactiva, el calendario mensual y las operaciones privadas quedan en etapas separadas.
+La consulta solo lee datos. El resultado se borra al editar las fechas y las respuestas canceladas se descartan. La cotización sigue deshabilitada en modo API. El calendario mensual y las operaciones privadas quedan en etapas separadas.
 
 [Swagger publicado en Render](https://heavymach-backend.onrender.com/api/docs/)
 

@@ -37,7 +37,8 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     operationalStatus: "OPERATIONAL", categoryId: "6b0d584ed5752680f0c140a0", model: "HM-082", year: 2025,
     category: { name: "Excavadoras" }, powerHP: 0, description: "Descripción pública del equipo."
   }
-  let machineResponse: unknown[] | null = [machine]
+  const secondMachine = { ...machine, _id: "6b0d5851d5752680f0c140d3", name: "Cargador del contrato" }
+  let machineResponse: typeof machine[] | null = [machine, secondMachine]
   const peru = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Lima" })
   const day = (offset: number) => peru.format(new Date(Date.now() + offset * 86400000))
   const start = day(10), availableEnd = day(11), reservedEnd = day(12), staleEnd = day(13), errorEnd = day(14), maintenanceEnd = day(15)
@@ -51,11 +52,30 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
         res.writeHead(status, { "Content-Type": "application/json", "X-Internal-Fixture": "hidden" })
         res.end(JSON.stringify({ success: status < 400, message: status < 400 ? "Operación completada." : "Respuesta de prueba.", data }))
       }
-      if (req.url === "/api/machines?limit=100") {
+      const catalog = new URL(req.url || "/", "http://localhost")
+      if (catalog.pathname === "/api/categories") {
+        if (req.headers.authorization || catalog.searchParams.get("limit") !== "100") { reply(400, {}); return }
+        res.writeHead(200, { "Content-Type": "application/json" })
+        res.end(JSON.stringify({
+          success: true, data: [{ _id: machine.categoryId, name: machine.category.name }],
+          pagination: { page: 1, limit: 100, total: 1, totalPages: 1 }
+        }))
+        return
+      }
+      if (catalog.pathname === "/api/machines") {
         if (req.headers.authorization) { reply(400, {}); return }
         if (!machineResponse) { reply(503, {}); return }
         res.writeHead(200, { "Content-Type": "application/json" })
-        res.end(JSON.stringify({ success: true, data: machineResponse, pagination: { total: machineResponse.length } }))
+        const search = catalog.searchParams.get("search")?.toLowerCase() ?? ""
+        const categoryId = catalog.searchParams.get("categoryId")
+        const items = machineResponse.filter(item => item.name.toLowerCase().includes(search) &&
+          (!categoryId || item.categoryId === categoryId))
+        const page = Number(catalog.searchParams.get("page") || "1")
+        const limit = 1
+        res.end(JSON.stringify({
+          success: true, data: items.slice((page - 1) * limit, page * limit),
+          pagination: { page, limit, total: items.length, totalPages: Math.ceil(items.length / limit) }
+        }))
         return
       }
       if (req.url?.startsWith("/api/machines/" + machineId + "/availability?")) {
@@ -104,6 +124,29 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     await expect(page.getByRole("heading", { name: "Excavadora del contrato" })).toBeVisible()
     await expect(page.getByText(/1,525\.00/)).toBeVisible()
     await expect(page.getByText(/Modo demostración/)).toHaveCount(0)
+    await expect(page.getByText("2 equipos encontrados · 1 por página")).toBeVisible()
+    await page.getByRole("link", { name: "Siguiente" }).click()
+    await expect(page).toHaveURL(/page=2$/)
+    await expect(page.getByRole("heading", { name: secondMachine.name })).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole("heading", { name: secondMachine.name })).toBeVisible()
+    await page.goBack()
+    await expect(page.getByRole("heading", { name: machine.name })).toBeVisible()
+    await page.goForward()
+    await expect(page.getByRole("heading", { name: secondMachine.name })).toBeVisible()
+    await page.locator('select[name="categoryId"]').selectOption({ label: "Excavadoras" })
+    await page.locator('input[name="search"]').fill("Excavadora")
+    await page.getByRole("button", { name: "Aplicar filtros" }).click()
+    await expect(page).toHaveURL(/search=Excavadora/)
+    expect(new URL(page.url()).searchParams.get("page")).toBeNull()
+    expect(new URL(page.url()).searchParams.get("categoryId")).toBe(machine.categoryId)
+    await expect(page.getByText("1 equipos encontrados · 1 por página")).toBeVisible()
+    await page.locator('input[name="search"]').fill("Sin coincidencias")
+    await page.getByRole("button", { name: "Aplicar filtros" }).click()
+    await expect(page.getByText("No encontramos equipos con estos filtros.")).toBeVisible()
+    await page.getByRole("link", { name: "Limpiar filtros" }).click()
+    await expect(page).toHaveURL(/\/maquinaria$/)
+    await expect(page.getByText("2 equipos encontrados · 1 por página")).toBeVisible()
     await page.getByRole("link", { name: "Excavadora del contrato", exact: true }).click()
     await expect(page).toHaveURL(new RegExp("/maquinaria/" + machineId + "$"))
     await page.reload()

@@ -1,34 +1,56 @@
 import Link from "next/link"
 import type { Metadata } from "next"
+import { redirect } from "next/navigation"
 import type { Category, Machine, Query } from "@/types/domain"
 import { demo, publicData, queryString } from "@/services/server"
-import { listPublicMachines } from "@/services/machine-list"
+import { listCatalogCategories, listPublicMachines } from "@/services/machine-list"
+import { CatalogFilters } from "@/components/catalog-filters"
+import { catalogQuery } from "@/lib/catalog-query"
+import { ServiceError } from "@/lib/errors"
 import { Banner } from "@/components/public-layout"
 import { MachineCard } from "@/components/machine-card"
 import { Notice, Pages } from "@/components/shared"
 import { validRange } from "@/lib/format"
 
 export const metadata: Metadata = { title: "Catálogo de maquinaria", description: "Consulta el catálogo de maquinaria y sus tarifas diarias referenciales." }
-async function ApiCatalog() {
-  const list = await listPublicMachines().catch(() => null)
+async function ApiCatalog({ input }: { input: Query }) {
+  const query = catalogQuery(input)
+  const [machines, categories] = await Promise.allSettled([
+    listPublicMachines(query),
+    listCatalogCategories(),
+  ])
+  const list = machines.status === "fulfilled" ? machines.value : null
+  if (list && list.pagination.page > Math.max(1, list.pagination.totalPages)) {
+    const lastPage = Math.max(1, list.pagination.totalPages)
+    redirect("/maquinaria?" + queryString({ ...query, page: String(lastPage) }))
+  }
+  const filtered = Boolean(query.search || query.categoryId || query.brand || query.location ||
+    query.operationalStatus || query.minPrice || query.maxPrice || query.featured)
+  const issue = machines.status === "rejected" && machines.reason instanceof ServiceError &&
+    machines.reason.status === 422 ? "Revisa los filtros ingresados y el rango de tarifas." :
+    "No se pudo consultar el catálogo. Intenta nuevamente."
+
   return <><Banner title="Catálogo de maquinaria">Explora los equipos y sus tarifas diarias referenciales.</Banner>
     <div className="wrap section">
-      {!list ? <Notice error>No se pudo consultar el catálogo. Intenta nuevamente.</Notice> :
-        list.items.length === 0 ? <Notice>Todavía no hay maquinaria publicada.</Notice> :
+      <CatalogFilters key={queryString(query)} query={query}
+        categories={categories.status === "fulfilled" ? categories.value : undefined} />
+      {categories.status === "rejected" && <Notice error>No se pudieron cargar las categorías. Puedes utilizar los demás filtros.</Notice>}
+      {!list ? <Notice error>{issue}</Notice> :
+        list.items.length === 0 ? <Notice>{filtered ? "No encontramos equipos con estos filtros." : "Todavía no hay maquinaria publicada."}</Notice> :
           <>
-            <div className="catalog-meta" role="status">{list.items.length < list.total
-              ? `${list.items.length} de ${list.total} equipos`
-              : `${list.items.length} equipos encontrados`}</div>
+            <div className="catalog-meta" role="status">
+              {list.pagination.total} equipos encontrados · {list.pagination.limit} por página
+            </div>
             <div className="cards">{list.items.map(item => <MachineCard key={item._id} item={item} />)}</div>
+            <Pages paging={list.pagination} path="/maquinaria" query={query} />
           </>}
     </div>
   </>
 }
 
 export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
-  if (!demo) return <ApiCatalog />
-
   const query = await searchParams
+  if (!demo) return <ApiCatalog input={query} />
   const value = (key: string) => typeof query[key] === "string" ? query[key] as string : ""
   const start = value("startDate"), end = value("endDate")
   const invalid = ((start || end) && !validRange(start, end)) || (value("minRate") && value("maxRate") && Number(value("minRate")) > Number(value("maxRate")))
