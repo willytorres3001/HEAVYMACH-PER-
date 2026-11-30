@@ -19,13 +19,14 @@ export function signAccessToken(user, overrides = {}) {
   const options = config(overrides);
   const subject = String(user?._id ?? user?.id ?? '');
   if (!mongoose.isValidObjectId(subject)) throw new TypeError('La identidad del usuario no es válida.');
-  return jwt.sign({ role: user.role }, options.secret, { algorithm: 'HS256', expiresIn: options.expiresIn, issuer: options.issuer, audience: options.audience, subject });
+  return jwt.sign({ role: user.role, ver: Number.isSafeInteger(user.tokenVersion) ? user.tokenVersion : 0 }, options.secret, { algorithm: 'HS256', expiresIn: options.expiresIn, issuer: options.issuer, audience: options.audience, subject });
 }
 
 export function verifyAccessToken(token, overrides = {}) {
   const options = config(overrides);
   const claims = jwt.verify(token, options.secret, { algorithms: ['HS256'], issuer: options.issuer, audience: options.audience });
   if (!claims || typeof claims !== 'object' || !mongoose.isObjectIdOrHexString(claims.sub)) throw new jwt.JsonWebTokenError('Identidad inválida');
+  if (claims.ver !== undefined && (!Number.isSafeInteger(claims.ver) || claims.ver < 0)) throw new jwt.JsonWebTokenError('Invalid token version');
   return claims;
 }
 

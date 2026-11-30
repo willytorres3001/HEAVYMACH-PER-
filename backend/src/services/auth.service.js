@@ -27,7 +27,7 @@ export function createAuthService({ UserModel = User, passwordHasher = hashPassw
       const email = rawEmail.trim().toLowerCase();
       timingHashPromise ??= passwordHasher(randomBytes(32).toString('base64url'), rounds(bcryptRounds));
       const timingHash = await timingHashPromise;
-      const user = await UserModel.findOne({ email }).select('+password');
+      const user = await UserModel.findOne({ email }).select('+password +tokenVersion');
       const matched = await passwordComparer(password, user?.password || timingHash);
       if (!user || !matched) throw new AppError('Credenciales incorrectas.', 401);
       if (!user.active) throw new AppError('La cuenta está inactiva. Contacte con el administrador.', 403);

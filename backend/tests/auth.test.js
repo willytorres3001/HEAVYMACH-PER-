@@ -119,6 +119,17 @@ test('password change invalidates older issued-at claims and unexpected database
   assert.equal(response.status, 500);
 });
 
+test('token version invalidates an old JWT even within the same issued-at second', async () => {
+  const user = { _id: new mongoose.Types.ObjectId(), active: true, tokenVersion: 4 };
+  let version = 3;
+  const auth = createAuthenticate({ UserModel: { findById: async () => user }, verifyToken: () => ({ sub: String(user._id), ver: version, iat: Math.floor(Date.now() / 1000) }) });
+  const router = Router(); router.get('/versioned', auth, (_req, res) => res.sendStatus(204));
+  const app = createApp({ apiRoutes: router });
+  assert.equal((await request(app).get('/api/versioned').set('Authorization', 'Bearer token')).status, 401);
+  version = 4;
+  assert.equal((await request(app).get('/api/versioned').set('Authorization', 'Bearer token')).status, 204);
+});
+
 test('role middleware distinguishes unauthenticated and forbidden requests', async () => {
   const router = Router();
   router.get('/admin', (req, _res, next) => { if (req.get('x-test-role')) req.user = { role: req.get('x-test-role') }; next(); }, authorizeRoles('ADMIN'), (_req, res) => res.sendStatus(204));

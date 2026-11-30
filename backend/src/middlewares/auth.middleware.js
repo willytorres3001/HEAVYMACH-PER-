@@ -10,9 +10,10 @@ export function createAuthenticate({ UserModel = User, verifyToken = verifyAcces
     let claims;
     try { claims = verifyToken(match[1]); } catch { return res.status(401).json({ success: false, message: 'Token inválido o expirado.' }); }
     try {
-      const user = await UserModel.findById(claims.sub);
+      const userQuery = UserModel.findById(claims.sub);
+      const user = await (typeof userQuery?.select === 'function' ? userQuery.select('+tokenVersion') : userQuery);
       if (!user || !user.active) return res.status(401).json({ success: false, message: 'La identidad ya no es válida.' });
-      if (user.passwordChangedAt && (!Number.isInteger(claims.iat) || claims.iat <= Math.floor(user.passwordChangedAt.getTime() / 1000))) return res.status(401).json({ success: false, message: 'Token inválido o expirado.' });
+      if (claims.ver !== undefined ? claims.ver !== (user.tokenVersion ?? 0) : user.passwordChangedAt && (!Number.isInteger(claims.iat) || claims.iat <= Math.floor(user.passwordChangedAt.getTime() / 1000))) return res.status(401).json({ success: false, message: 'Token inválido o expirado.' });
       req.user = serializeAuthenticatedUser(user);
       req.auth = { subject: String(user._id) };
       return next();

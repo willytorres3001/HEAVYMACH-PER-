@@ -124,3 +124,7 @@ La colección soporta los candados de último administrador activo y de categor�
 ## MediaAsset — media_assets
 
 Registra únicamente imágenes gestionadas por HeavyMach en Cloudinary; MongoDB almacena metadatos, nunca bytes. `publicId` es único, `url` es la URL HTTPS, y se guardan formato, tamaño, dimensiones, usuario creador, estado (`ACTIVE`, `DELETING`, `DELETED`) y marcas de tiempo. La eliminación comprueba asociaciones con `Machine.images` bajo un candado compartido y conserva el registro histórico. Índice único en `publicId` e índice por estado/fecha.
+
+## User.tokenVersion
+
+Contador entero interno, default 0, no seleccionado por defecto ni expuesto en DTO. Se incrementa en el mismo update atómico que el cambio de hash de contraseña y permite invalidar JWT previos aunque compartan el mismo segundo `iat`.

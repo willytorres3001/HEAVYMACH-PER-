@@ -42,7 +42,7 @@ test('password update verifies the old password, rejects reuse and atomically in
     passwordHasher: async (password) => `${password}hash`,
   });
   const result = await service.changePassword('u1', { currentPassword: 'old', newPassword: 'new-password' });
-  assert.ok(update.updateDoc.$set.passwordChangedAt instanceof Date); assert.equal(update.filter.password, 'oldhash'); assert.equal(result.message.includes('Contraseña actualizada'), true);
+  assert.ok(update.updateDoc.$set.passwordChangedAt instanceof Date); assert.equal(update.updateDoc.$inc.tokenVersion, 1); assert.equal(update.filter.password, 'oldhash'); assert.equal(result.message.includes('Contraseña actualizada'), true);
   await assert.rejects(service.changePassword('u1', { currentPassword: 'old', newPassword: 'old' }), { statusCode: 422 });
 });
 

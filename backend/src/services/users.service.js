@@ -23,7 +23,7 @@ export function createUsersService({ UserModel = User, passwordHasher = hashPass
       if (!(await passwordComparer(currentPassword, user.password))) throw new AppError('La contraseña actual es incorrecta.', 401);
       if (await passwordComparer(newPassword, user.password)) throw new AppError('La nueva contraseña debe ser distinta de la actual.', 422);
       const password = await passwordHasher(newPassword, Number(process.env.BCRYPT_ROUNDS ?? 12));
-      const result = await UserModel.updateOne({ _id: id, password: user.password }, { $set: { password, passwordChangedAt: new Date() } }, { runValidators: true });
+      const result = await UserModel.updateOne({ _id: id, password: user.password }, { $set: { password, passwordChangedAt: new Date() }, $inc: { tokenVersion: 1 } }, { runValidators: true });
       if (result.modifiedCount !== 1) throw new AppError('La contraseña cambió en otra solicitud. Inténtelo nuevamente.', 409);
       return { message: 'Contraseña actualizada. Inicia sesión nuevamente.' };
     },

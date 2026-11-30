@@ -14,7 +14,7 @@ async function startServer() {
     try { await disconnectDatabase(); } catch (closeError) { console.error(`No se pudo cerrar MongoDB: ${closeError.message}`); }
     process.exitCode = 1;
   });
-  server.listen(env.PORT, () => console.info(`HeavyMach API escuchando en el puerto ${env.PORT}.`));
+  server.listen(env.PORT, '0.0.0.0', () => console.info(`HeavyMach API escuchando en el puerto ${env.PORT}.`));
 
   let shuttingDown = false;
   const shutdown = (signal) => {

@@ -138,3 +138,14 @@ El candado de integridad usa transacciones y requiere un replica set o clúster 
 Los importes se suman en céntimos. El financiero atribuye confirmaciones a `confirmedAt`, alquileres en curso a `startedAt`, alquileres y mantenimientos terminados a `completedAt`, y cancelaciones a `cancelledAt`. Uso operativo cuenta días comerciales realmente transcurridos dentro del período, recortando el intervalo de alquiler a sus fechas solicitadas; no equivale a días reservados. CSV neutraliza prefijos de fórmula en textos y escapa comillas, comas y saltos de línea. STAFF nunca recibe el objeto financiero global.
 
 Cloudinary es opcional para arrancar. Sin credenciales, la subida devuelve error controlado. La eliminación usa estados persistentes para recuperar `ACTIVE` si falla el proveedor; por ser dos sistemas separados no es atómica.
+
+## Referencia de operación final
+
+- Base local: `http://localhost:5000/api`.
+- OpenAPI JSON: `GET /api/docs.json`; Swagger UI: `GET /api/docs`. Configuración: `SWAGGER_ENABLED=true|false`. Swagger se desactiva por defecto en producción si la variable no se establece; CSP permisiva para Swagger se aplica solo al subpath de documentación.
+- API total documentada: 53 operaciones de negocio/health, más Swagger UI y JSON. Revisa `/api/docs.json` como fuente navegable de rutas.
+- Exportaciones CSV responden `text/csv; charset=utf-8` y `Content-Disposition: attachment`; no usan el sobre JSON.
+
+Consulta [frontend-integration.md](frontend-integration.md) para NextAuth y [deployment.md](deployment.md) para Render.
+
+Los fallos de escritura audit trail posteriores a una mutación producen un log estructurado `audit_write_failed` con actor, tipo/recurso, acción, campos de respuesta permitidos y código de error; se conserva la respuesta exitosa para no comunicar falsamente que la mutación falló. Operaciones: alertar/buscar ese evento en logs del proveedor, contrastar recurso/estado con `audit_logs` y crear una incidencia de conciliación administrativa. No hay retry automático ni outbox; los logs pueden expirar según retención del host. La auditoría en la misma sesión transaccional para todas las mutaciones críticas sigue pendiente.

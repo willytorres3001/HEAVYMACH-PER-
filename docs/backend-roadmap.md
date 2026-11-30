@@ -1,20 +1,9 @@
 ﻿# Hoja de ruta del backend
 
-1. **Fase 1 — Configuración inicial y arquitectura base:** completada.
-2. **Fase 2 — Base de datos y modelos:** implementada localmente; restricciones efectivas de índices en Atlas no se han aplicado desde este trabajo.
-3. **Fase 3 — Autenticación:** implementada; registro, login, bcrypt, JWT y autorización.
-4. **Fase 4 — Usuarios, roles y permisos:** implementada localmente.
-5. **Fase 5 — Categorías:** implementada localmente.
-6. **Fase 6 — Maquinaria y disponibilidad:** implementada localmente.
-7. **Fase 7 — Cotizaciones:** implementada localmente y con pruebas de servicio añadidas.
-8. **Fase 8 — Reservas y alquileres:** implementada localmente y con pruebas de servicio añadidas.
-9. **Fase 9 — Mantenimientos:** implementada localmente y con pruebas de servicio añadidas.
-10. **Fase 10 — Dashboard y estadísticas:** implementada localmente; dashboard ADMIN/STAFF operativo, CLIENT aislado y finanzas solo ADMIN.
-11. **Fase 11 — Archivos e imágenes:** implementada localmente con Cloudinary opcional, MediaAsset y eliminación coordinada.
-12. **Fase 12 — Reportes:** implementada localmente con reportes operativo, financiero y reservas, además de exportaciones CSV.
-13. **Fase 13 — Auditoría:** servicio, integración en mutaciones, archivos y exportaciones, y consulta ADMIN implementados localmente. El registro ocurre después de la mutación y no comparte todas las transacciones de negocio.
-14. **Fase 14 — Documentación de API:** contrato y guías de almacenamiento, reportes y auditoría actualizados; Swagger sigue pendiente.
-15. **Fase 15 — Ampliación de pruebas:** pruebas de servicio y HTTP con mocks agregadas. Falta integración transaccional real sobre un replica set aislado.
-16. **Fase 16 — Despliegue:** pendiente.
+1. **Fases 1-12:** implementadas localmente. La disponibilidad transaccional requiere replica set; las pruebas offline no prueban concurrencia real.
+2. **Fase 13 — Auditoría:** listados y mutaciones integrados. Errores de persistencia posteriores a mutaciones se registran como evento estructurado `audit_write_failed` y no generan una respuesta de fallo engañosa. La auditoría todavía no se inserta en las transacciones de negocio; conciliación/reparación es operativa y debe tratarse como limitación pendiente.
+3. **Fase 14 — OpenAPI/Swagger:** especificación OpenAPI 3.0.3 generada para 53 operaciones, UI `/api/docs`, JSON `/api/docs.json`, JWT Bearer y CSP limitada a documentación. Los cuerpos son esquemas de referencia concisos y requieren revisión de contrato campo por campo antes de declarar OpenAPI contractual exhaustivo.
+4. **Fase 15 — Seguridad/pruebas/integración:** revisión y tests locales ampliados, documentación Next.js/NextAuth, tipos TS de referencia, Postman generado y CI. Tests MongoDB con transacciones/concurrencia reales siguen pendientes de replica set aislado; frontend real no se integró ni verificó.
+5. **Fase 16 — Preparación técnica Render:** `render.yaml`, guía y CI listos. No se creó servicio ni URL pública. La aplicación manual del seed, credenciales y publicación requieren autorización/configuración externa.
 
-Las transacciones de integridad requieren replica set compatible. Las pruebas locales no prueban concurrencia real. No se ejecutaron seeds ni escrituras de datos de negocio en Atlas.
+El seed demo es previsualización por defecto y, aplicado explícitamente, solo crea cuentas ausentes opcionales, hasta ocho categorías y dieciséis máquinas. No crea historiales comerciales de quotes/reservations/maintenance. No se ejecutaron seeds ni escrituras de negocio en Atlas. No se hizo commit ni push.

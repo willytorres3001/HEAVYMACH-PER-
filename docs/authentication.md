@@ -87,3 +87,7 @@ Registro crea datos en la base configurada. Pruebas automatizadas usan repositor
 ## Límites de esta fase
 
 Sin recuperación/cambio de contraseña, OAuth, refresh, revocación individual, verificación de correo, CRUD administrativo ni integración real NextAuth. Rate limit en memoria es inicial y no distribuido. Futuros servicios deben usar listas explícitas de campos y evitar devolver documentos Mongoose directamente.
+
+## Invalidación de access tokens
+
+Los access JWT incluyen una versión de token. El modelo User conserva `tokenVersion` (no serializada); al cambiar contraseña se incrementa atómicamente en la misma actualización que hash y `passwordChangedAt`. La autenticación compara la versión con el usuario vigente. Esto evita la ambigüedad de timestamps JWT en segundos y permite un nuevo login inmediato; tokens legacy sin versión mantienen la comprobación histórica de `passwordChangedAt`.

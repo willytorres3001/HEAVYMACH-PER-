@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: heavymach-api
+    runtime: node
+    rootDir: backend
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    maxShutdownDelaySeconds: 30
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: '10000'
+      - key: SWAGGER_ENABLED
+        value: 'false'
+      - key: FRONTEND_URL
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_ISSUER
+        value: heavymach-backend
+      - key: JWT_AUDIENCE
+        value: heavymach-api
+      - key: JWT_EXPIRES_IN
+        value: '1h'
+      - key: BCRYPT_ROUNDS
+        value: '12'
+      - key: UPLOAD_MAX_SIZE_MB
+        value: '5'

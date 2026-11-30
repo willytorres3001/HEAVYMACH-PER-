@@ -11,6 +11,7 @@ const envSchema = z.object({
     z.string().trim().min(1, 'MONGODB_URI es obligatoria.'),
   ),
   FRONTEND_URL: z.string().url('FRONTEND_URL debe ser una URL válida.').default('http://localhost:3000'),
+  FRONTEND_URLS: z.string().default(''),
   JWT_SECRET: z.string().optional().refine((value) => value === undefined || Buffer.byteLength(value, 'utf8') >= 32, 'JWT_SECRET debe tener al menos 32 bytes aleatorios.'),
   JWT_EXPIRES_IN: z.string().regex(/^[1-9]\d*(s|m|h|d)$/).default('1h'),
   JWT_ISSUER: z.string().min(1).default('heavymach-backend'),
@@ -24,6 +25,7 @@ const envSchema = z.object({
   CLOUDINARY_API_KEY: z.string().trim().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
   UPLOAD_MAX_SIZE_MB: z.coerce.number().int().min(1).max(10).default(5),
+  SWAGGER_ENABLED: z.enum(['true', 'false']).default('true').transform((value) => value === 'true'),
 });
 
 export function loadEnv(source = process.env) {

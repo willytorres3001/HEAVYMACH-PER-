@@ -12,6 +12,7 @@ import {createReportsRouter} from '../src/routes/reports.routes.js';
 import {createUploadsRouter} from '../src/routes/uploads.routes.js';
 import {createAuditRouter} from '../src/routes/audit.routes.js';
 import {dashboardStatsQuery} from '../src/validators/dashboard.validator.js';
+import {auditMutation} from '../src/middlewares/audit-mutation.middleware.js';
 
 const oid='507f1f77bcf86cd799439011';
 const zeroModel={aggregate:async()=>[],countDocuments:async()=>0};
@@ -58,6 +59,24 @@ test('audit write uses field allowlists and removes sensitive nested keys',async
  let inserted;const service=createAuditService({Model:{create:async([data])=>[inserted=data]}});
  await service.record({actorId:oid,actorRole:'ADMIN',action:'UPDATE',resourceType:'USER',resourceId:oid,description:'perfil',changes:{before:{role:'CLIENT',password:'hash'},after:{role:'STAFF',email:'a@example.test',documentNumber:'secret',arbitrary:'x'}},metadata:{filters:{startDate:'2026-01-01'},authorization:'secret'}});
  assert.deepEqual(inserted.changes,{before:{role:'CLIENT'},after:{role:'STAFF'}});assert.deepEqual(inserted.metadata,{filters:{startDate:'2026-01-01'}});assert.equal(JSON.stringify(inserted).includes('secret'),false);
+});
+
+test('audit failure is observable but does not return a false mutation failure',async()=>{
+ const events=[];let body;
+ const middleware=auditMutation({action:'UPDATE',resourceType:'USER',description:'test',service:{record:async()=>{throw new Error('audit unavailable');}},logger:{error:(line)=>events.push(JSON.parse(line))}});
+ const req={user:{_id:oid,role:'ADMIN'},ip:'127.0.0.1',get:()=> 'test-agent'};
+ const res={statusCode:200,json:(value)=>{body=value;return value;}};
+ let proceed;middleware(req,res,()=>{proceed=true;});assert.equal(proceed,true);await res.json({success:true,data:{_id:oid}});assert.equal(body.success,true);assert.equal(events[0].event,'audit_write_failed');assert.equal(events[0].resourceId,oid);
+});
+
+test('Swagger UI and JSON expose the implemented API contract',async()=>{
+ const app=createApp();const json=await request(app).get('/api/docs.json').expect(200);assert.equal(json.body.openapi,'3.0.3');assert.ok(json.body.paths['/reservations/{id}/status']);assert.ok(json.body.components.securitySchemes.bearerAuth);assert.ok(Object.values(json.body.paths).reduce((n,path)=>n+Object.keys(path).length,0)>=50);
+ const ui=await request(app).get('/api/docs/').expect(200);assert.match(ui.text,/swagger-ui/);assert.match(ui.headers['content-security-policy'],/unsafe-inline/);
+});
+
+test('Swagger is hidden in production unless explicitly enabled',async()=>{
+ const oldNode=process.env.NODE_ENV,oldSwagger=process.env.SWAGGER_ENABLED;process.env.NODE_ENV='production';delete process.env.SWAGGER_ENABLED;
+ try{await request(createApp()).get('/api/docs.json').expect(404);}finally{if(oldNode===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=oldNode;if(oldSwagger===undefined)delete process.env.SWAGGER_ENABLED;else process.env.SWAGGER_ENABLED=oldSwagger;}
 });
 
 test('dashboard and reports enforce role boundaries; audit endpoints are ADMIN-only',async()=>{
