@@ -1,0 +1,33 @@
+# Integración del frontend con Express
+
+La especificación se encontró inicialmente en la raíz. Se conservó el archivo original y se copió a `docs/especificacion-frontend.txt`. La rama compartida contiene la base de Express y MongoDB. Su único endpoint implementado es GET /api/health, según el [contrato inicial](api-contract.md). La integración con el backend real queda pendiente de comprobar con una instancia de Express y de implementar los endpoints de negocio indicados abajo.
+
+## Adaptadores y seguridad
+
+- `frontend/src/services/server.ts` selecciona explícitamente demo o API. El modo API usa Fetch contra la URL de servidor configurada. La indisponibilidad de Express devuelve 503. Las solicitudes privadas usan `no-store`.
+- `CredentialsProvider` llama a `POST /auth/login`. El BFF no expone esa ruta de Express. NextAuth conserva el token en su JWT de sesión cifrado y cookie HttpOnly. `/api/auth/session` expone una proyección de identidad. `GET /auth/me` se vuelve a consultar para comprobar bloqueo y rol. Un JWT real debe incluir `exp`. Al expirar se solicita login.
+- Los layouts requieren sesión y permiso. El BFF aplica una lista por método y ruta, valida origen en mutaciones, reenvía `Authorization: Bearer` y conserva 204 y demás errores de API. Para detalles de clientes, Express debe autorizar propiedad.
+- Express debe aplicar sus permisos en cada endpoint, incluyendo transiciones, restricciones de STAFF, campos mutables, protección del último administrador y bloqueo propio. Los registros y solicitudes del cliente se resuelven usando el usuario autenticado.
+
+## Contrato por validar
+
+Las rutas se expresan respecto a `API_URL`, que ya incluye `/api`. Se espera JSON con `success`, `message` y `data`. Los listados usan `pagination` con `page`, `limit`, `total` y `totalPages`. Los errores de campo usan `errors: { campo: string[] }`. Los modelos esperan `_id`, referencias por ID y campos de la sección 14 de la especificación.
+
+| Módulo | Operaciones y acuerdos pendientes |
+| --- | --- |
+| Salud y autenticación | `GET /health`, `POST /auth/register`, `POST /auth/login`, `GET /auth/me`. Login devuelve `{accessToken, user}` en `data`. Confirmar teléfono peruano, reglas de contraseña, vencimiento, mensajes y que registro fuerza CLIENT. |
+| Perfil y usuarios | `PATCH /users/me` con nombres, apellidos, email y teléfono. `PATCH /users/me/password` con `currentPassword` y `newPassword`. Confirmar listados, alta STAFF, edición, `PATCH /users/:id/role` con `role`, y `PATCH /users/:id/status` con `active`. Entregar solo campos públicos del usuario. |
+| Maquinaria y categorías | Confirmar CRUD y filtros `search`, `categoryId`, `brand`, `minRate`, `maxRate`, `sort`, `operationalStatus`, `page`, `limit`. La propuesta de gestión usa `scope=management` para incluir inactivos tras autorización. El listado público y `/:id/availability` consultan `startDate` y `endDate`. Disponibilidad devuelve `data.available` booleano. Confirmar `machineCount` y reactivación mediante PUT de categorías. |
+| Cotizaciones | Confirmar creación, listados global y propio, consulta por ID, `respond` con `finalTotal`, `staffObservations`, `validUntil`, `decision` con `ACCEPTED` o `REJECTED`, y `cancel`. Express determina estimaciones e importes finales, vigencia y propietarios. |
+| Reservas | Confirmar creación con `{quoteId}` desde una cotización aceptada, filtro por `quoteId`, listados, detalles, `status` y `cancel-request`. Para rechazar la solicitud se propone `{cancellationDecision: "REJECTED"}` en `status`. Evitar duplicados y resolver conflictos de concurrencia con 409. |
+| Mantenimientos | `GET/POST /maintenances` y `PATCH /maintenances/:id`. Confirmar validación de fechas, costos y conflictos con alquileres. |
+| Archivos | `POST /uploads` multipart con uno o más campos `images`, respuesta `data.urls: string[]`. El cliente actualmente valida hasta 5 archivos JPG, PNG o WebP de 2 MB cada uno. Alinear restricciones y host de almacenamiento con Express. |
+| Dashboard y reportes | `GET /dashboard/stats` por rol y `GET /reports/{operational,reservations,financial}`. Contrato propuesto para gráficos: `data.indicators[{label,value,currency?}]`, `data.series[{label,value}]` y `data.activity[{label,detail}]`. Filtrar por fechas, estado, categoría y equipo. Exportar desde Express mediante `format=csv` con MIME `text/csv`. Los reportes financieros son exclusivos de ADMIN. Acordar campos separados para estimación y cobros. |
+| Auditoría | `GET /audit-logs` con filtros `search`, `resource`, `startDate`, `endDate` y paginación. Confirmar `userName`, `action`, `resource`, `resourceId` y `createdAt`. |
+| Configuración y contacto | `GET/PATCH /settings` espera `companyName`, `email`, `phone`, `address`. La vista informa si el servicio está indisponible. Contacto usa `CONTACT_EMAIL` como enlace real cuando se configura. |
+
+Las fechas de alquiler se envían en `YYYY-MM-DD`. El intervalo es `[inicio, devolución)`. Los precios de maquinaria se expresan en soles. Las vistas resuelven los nombres asociados usando los IDs disponibles. Cuando un usuario no tiene permiso para consultar el directorio, se muestra el identificador del cliente.
+
+## Evidencias por entorno
+
+Cinco pruebas de Playwright en Chromium pasaron con el adaptador de demostración. Cubren catálogo, responsive, autenticación, roles, cotización y reserva, conflicto de fechas, imágenes, CSV y operaciones administrativas. Pasaron también lint, TypeScript con comprobación de declaraciones y el build de producción en modo API. La prueba de contrato usa el adaptador HTTP con un servidor de prueba separado y comprueba el manejo del JWT, autorización vigente, 204, 409 y 503. Ambos entornos usan datos ficticios. El adaptador persiste JSON e imágenes en disco. Para validar Express faltan su URL y cuentas de prueba, además de confirmar los contratos de la tabla. No se han verificado operaciones en MongoDB ni un despliegue en Vercel/Render.

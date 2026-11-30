@@ -1,0 +1,3876 @@
+este proyecto cuenta con roles?, como administrador, usuario, etc donde cada unos tenga diferentes permisos de vista,etc
+Sí. El proyecto HeavyMach Perú contempla un sistema de autenticación y autorización basado en roles (RBAC), donde cada tipo de usuario tendrá diferentes permisos, vistas, funcionalidades y restricciones de acceso.
+
+Sin embargo, para darle una mayor profundidad al proyecto, ampliaría la propuesta inicial de tres tipos de usuario a cuatro perfiles de acceso: un visitante y tres roles autenticados.
+
+1. Roles del sistema
+Administrador — ADMIN
+Tiene el control general de la plataforma, administra usuarios, asigna roles, gestiona maquinaria y supervisa todas las operaciones.
+
+Acceso completo al sistema.
+Empleado — STAFF
+Encargado de las operaciones comerciales, atención de cotizaciones, reservas, actualización de maquinaria y registro de mantenimientos.
+
+Acceso operativo con restricciones administrativas.
+Cliente — CLIENT
+Usuario registrado que puede solicitar cotizaciones, consultar maquinaria, aceptar propuestas y gestionar sus propias reservas.
+
+Acceso a sus operaciones personales.
+Visitante — GUEST
+Persona que ingresa a la plataforma sin iniciar sesión. Puede explorar el catálogo y conocer los servicios de la empresa.
+
+Acceso exclusivamente público. No requiere un rol almacenado en MongoDB.
+2. Matriz de roles y permisos
+Esta matriz establecerá qué acciones puede realizar cada usuario dentro de la plataforma.
+
+Funcionalidad
+
+Admin
+
+Empleado
+
+Cliente
+
+Visitante
+
+Visualizar catálogo
+
+Buscar y filtrar maquinaria
+
+Consultar fichas técnicas
+
+Consultar disponibilidad
+
+Gestionar perfil propio
+
+Solicitar cotizaciones
+
+Consultar cotizaciones propias
+
+Aceptar o rechazar cotización
+
+Consultar reservas propias
+
+Solicitar cancelación de reserva
+
+Acceder al dashboard interno
+
+Registrar maquinaria
+
+Editar maquinaria
+
+Desactivar maquinaria
+
+Gestionar categorías
+
+Consultar todas las cotizaciones
+
+Responder cotizaciones
+
+Confirmar reservas
+
+Gestionar alquileres
+
+Registrar mantenimientos
+
+Consultar reportes operativos
+
+Consultar reportes financieros
+
+Exportar reportes operativos
+
+Gestionar usuarios
+
+Asignar roles
+
+Bloquear usuarios
+
+Configuración del sistema
+
+Consultar auditoría
+
+Permitido
+No permitido
+3. Diferentes interfaces según el rol
+No todos los usuarios visualizarán la misma interfaz. El menú, las páginas, los botones y la información disponible cambiarán dependiendo del rol autenticado.
+
+Puedes seleccionar cada perfil en el siguiente boceto para visualizar cómo cambiaría su interfaz.
+
+Admin
+Empleado
+Cliente
+Visitante
+HEAVYMACH
+
+Administrador
+
+MENÚ PRINCIPAL
+Dashboard
+
+Maquinaria
+
+Categorías
+
+Usuarios
+
+Cotizaciones
+
+Reservas
+
+Mantenimientos
+
+Reportes
+
+Auditoría
+
+Configuración
+
+Cerrar sesión
+
+Panel de administrador
+Bienvenido a HeavyMach
+Maquinaria
+
+24
+Usuarios
+
+56
+Reservas
+
+12
+Ingresos estimados
+
+S/ 28,400
+Actividad reciente
+
+Cotización COT-001
+
+Pendiente
+
+Reserva RES-002
+
+Confirmada
+
+Cotización COT-003
+
+Pendiente
+
+Prototipo conceptual interactivo con datos simulados para cada rol.
+4. Protección de rutas del frontend
+Tu compañero deberá controlar el acceso a las diferentes páginas de Next.js.
+
+Ruta
+
+Roles autorizados
+
+/
+
+Todos
+
+/maquinaria
+
+Todos
+
+/maquinaria/[id]
+
+Todos
+
+/login
+
+Visitante
+
+/registro
+
+Visitante
+
+/cliente/perfil
+
+Cliente
+
+/cliente/cotizaciones
+
+Cliente
+
+/cliente/reservas
+
+Cliente
+
+/admin/dashboard
+
+Administrador
+
+/admin/usuarios
+
+Administrador
+
+/admin/categorias
+
+Administrador
+
+/admin/configuracion
+
+Administrador
+
+/admin/auditoria
+
+Administrador
+
+/gestion/dashboard
+
+Administrador y empleado
+
+/gestion/maquinaria
+
+Administrador y empleado
+
+/gestion/cotizaciones
+
+Administrador y empleado
+
+/gestion/reservas
+
+Administrador y empleado
+
+/gestion/mantenimientos
+
+Administrador y empleado
+
+/gestion/reportes
+
+Administrador y empleado
+
+Después de iniciar sesión, cada usuario será redirigido automáticamente al panel que le corresponda.
+
+5. ¿Cómo implementarás los roles en el backend?
+Esta será una de las partes más importantes de tu trabajo.
+
+5.1. Modelo de usuario en MongoDB
+Cada usuario registrado tendrá un campo denominado role, que determinará sus permisos.
+
+const userSchema = new mongoose.Schema({
+    name: {
+        type: String,
+        required: true
+    },
+    email: {
+        type: String,
+        required: true,
+        unique: true,
+        lowercase: true,
+        trim: true
+    },
+    password: {
+        type: String,
+        required: true,
+        select: false
+    },
+    role: {
+        type: String,
+        enum: ["ADMIN", "STAFF", "CLIENT"],
+        default: "CLIENT"
+    },
+    active: {
+        type: Boolean,
+        default: true
+    }
+}, {
+    timestamps: true
+});
+
+Todos los usuarios que se registren públicamente tendrán automáticamente el rol CLIENT. El controlador deberá asignarlo explícitamente, sin aceptar el rol enviado por el formulario.
+
+Solamente un administrador podrá crear empleados o modificar roles. El primer administrador se podrá crear mediante un script de inicialización (seed).
+
+5.2. Middleware de autorización
+Además del middleware que verifica la autenticación mediante JWT, tendrás un middleware encargado de verificar los roles.
+
+export const authorizeRoles = (...allowedRoles) => {
+    return (req, res, next) => {
+
+        if (!req.user) {
+            return res.status(401).json({
+                message: "Usuario no autenticado"
+            });
+        }
+
+        if (!allowedRoles.includes(req.user.role)) {
+            return res.status(403).json({
+                message: "No tienes permisos para realizar esta acción"
+            });
+        }
+
+        next();
+    };
+};
+
+El middleware de autenticación deberá verificar el JWT y consultar el usuario correspondiente para comprobar su rol actual y si su cuenta sigue activa.
+
+5.3. Ejemplo de rutas protegidas
+// Ruta pública
+router.get(
+    "/machines",
+    getMachines
+);
+
+// Administrador y empleado
+router.post(
+    "/machines",
+    authenticate,
+    authorizeRoles("ADMIN", "STAFF"),
+    createMachine
+);
+
+// Solo administrador
+router.delete(
+    "/machines/:id",
+    authenticate,
+    authorizeRoles("ADMIN"),
+    deleteMachine
+);
+
+// Solo cliente
+router.post(
+    "/quotes",
+    authenticate,
+    authorizeRoles("CLIENT"),
+    createQuote
+);
+
+// Administrador y empleado
+router.get(
+    "/quotes",
+    authenticate,
+    authorizeRoles("ADMIN", "STAFF"),
+    getAllQuotes
+);
+
+De esta manera, podrás reutilizar los middlewares en todos los módulos del backend.
+
+6. Flujo de autenticación y autorización
+
+Flujo de inicio de sesión exitoso y redirección según el rol. Las credenciales inválidas serán rechazadas.
+7. Niveles de seguridad del proyecto
+Es importante que implementen la seguridad en tres niveles diferentes.
+
+Nivel 1: Seguridad visual — Frontend
+
+Ocultar botones, menús y funcionalidades que no correspondan al rol del usuario.
+
+Nivel 2: Protección de rutas — Next.js
+
+Impedir que un cliente ingrese directamente a una URL administrativa, incluso si conoce su dirección.
+
+Nivel 3: Autorización — Backend
+
+Validar el JWT, los roles, los permisos y la propiedad de los recursos antes de ejecutar cualquier operación en MongoDB.
+
+Por ejemplo, si un cliente intenta eliminar una maquinaria utilizando Postman, tu backend deberá responder con un código HTTP 403 Forbidden, independientemente de las restricciones del frontend.
+
+De igual manera, si un cliente intenta consultar una reserva perteneciente a otro cliente modificando su ID en la URL, el backend deberá impedir dicha operación.
+
+8. Módulo adicional de auditoría
+Para darle un nivel más profesional al proyecto, añadiría una colección denominada audit_logs, que permita registrar las acciones importantes realizadas por los empleados y administradores.
+
+Usuario
+
+Rol
+
+Acción
+
+Recurso
+
+Carlos
+
+ADMIN
+
+Creó usuario
+
+USR-005
+
+Pedro
+
+STAFF
+
+Actualizó maquinaria
+
+MAQ-001
+
+Pedro
+
+STAFF
+
+Confirmó reserva
+
+RES-003
+
+Carlos
+
+ADMIN
+
+Desactivó maquinaria
+
+MAQ-008
+
+Carlos
+
+ADMIN
+
+Modificó rol
+
+USR-012
+
+También se almacenará la fecha y hora de cada operación.
+
+Este módulo será especialmente útil para demostrar trazabilidad, seguridad y responsabilidad sobre las modificaciones realizadas en el sistema.
+
+9. Propuesta actualizada del proyecto
+HeavyMach Perú
+Sistema web de gestión, cotización y alquiler de maquinaria pesada con control de acceso basado en roles.
+4
+Perfiles de acceso
+10
+Módulos propuestos
+28
+Permisos definidos
+3
+Roles autenticados
+3
+Niveles de seguridad
+2
+Desarrolladores
+01
+
+Autenticación y usuarios
+
+02
+
+Catálogo de maquinaria
+
+03
+
+Gestión de categorías
+
+04
+
+Gestión de cotizaciones
+
+05
+
+Gestión de reservas y alquileres
+
+06
+
+Gestión de mantenimiento
+
+07
+
+Dashboard según el rol
+
+08
+
+Gestión de archivos
+
+09
+
+Historial y reportes
+
+10
+
+Auditoría de operaciones
+
+Mi recomendación es que mantengamos estos cuatro perfiles de acceso como base definitiva del proyecto. El rol de empleado y el módulo de auditoría son ampliaciones que propongo respecto al planteamiento inicial, siendo la auditoría una funcionalidad complementaria.
+
+Con esta estructura podrás demostrar mucho más que un CRUD convencional: autenticación, autorización, protección de endpoints, control de acceso a recursos, lógica de negocio, trazabilidad y gestión de usuarios. Además, tu compañero podrá demostrar el desarrollo de interfaces dinámicas y diferenciadas según el rol de cada usuario.
+
+dame todo lo necesario para el apartado del frontend
+Especificación del frontend — HeavyMach Perú
+El frontend de HeavyMach Perú deberá desarrollarse como una aplicación web moderna, responsiva y dinámica, orientada a la gestión, cotización y alquiler de maquinaria pesada.
+
+Te plantearé una guía que puedas compartir directamente con tu compañero, de manera que tenga claro qué interfaces debe desarrollar, qué componentes utilizar, cómo manejar los roles, cómo consumir tu API y cómo organizar su código sin depender de que hayas terminado el backend.
+
+La propuesta también contempla los conocimientos del sílabo de Desarrollo de Aplicaciones Web Avanzado: Next.js, React, Tailwind CSS, CSR, SSR, rutas dinámicas, APIs integradas, NextAuth.js, optimización de imágenes, SEO y consumo de APIs REST.
+
+1. Tecnologías del frontend
+Tecnología
+
+Finalidad
+
+Prioridad
+
+Next.js
+
+Framework principal
+
+Obligatoria
+
+React
+
+Componentes interactivos
+
+Obligatoria
+
+TypeScript
+
+Tipado y control de errores
+
+Recomendada
+
+Tailwind CSS
+
+Diseño y estilos responsivos
+
+Obligatoria
+
+CSS Modules
+
+Estilos personalizados
+
+Complementaria
+
+NextAuth.js
+
+Autenticación y sesiones
+
+Obligatoria
+
+Fetch API
+
+Consumo de la API REST
+
+Obligatoria
+
+React Hook Form
+
+Gestión de formularios
+
+Recomendada
+
+Zod
+
+Validación de formularios
+
+Recomendada
+
+Lucide React
+
+Iconos
+
+Recomendada
+
+Recharts
+
+Gráficos estadísticos
+
+Recomendada
+
+Sonner
+
+Notificaciones visuales
+
+Recomendada
+
+shadcn/ui
+
+Componentes de interfaz
+
+Opcional
+
+GitHub
+
+Control de versiones
+
+Obligatoria
+
+Vercel
+
+Despliegue del frontend
+
+Obligatoria
+
+Recomiendo mantener Next.js 15 y App Router, siguiendo la línea del laboratorio 15, utilizando versiones compatibles entre sí y sin añadir demasiadas dependencias innecesarias.
+
+2. Identidad visual del proyecto
+2.1. Concepto visual
+La plataforma deberá transmitir una identidad industrial, tecnológica y profesional, inspirada en empresas de maquinaria pesada, construcción y minería.
+
+Aspro - Machinery & Heavy Equipment Landing Pages by Nomaden Studio on Dribbble
+Heavy Equipment & Industrial Machinery Website UI/UX Design by Farhan ahmed Jibon on Dribbble
+GearJoT partners with Stevens Equipment Rental to bring smarter fleet management to UK construction | Hub-4
+Referencias visuales de inspiración, no diseños definitivos del proyecto.
+2.2. Paleta de colores
+Amarillo industrial
+
+Botones principales, llamadas a la acción y marca
+#F5B301
+
+Negro carbón
+
+Header, footer y menú administrativo
+#16181D
+
+Gris oscuro
+
+Fondos secundarios y sidebar
+#292D35
+
+Gris acero
+
+Textos secundarios e iconos
+#64748B
+
+Gris claro
+
+Fondo general de los paneles
+#F4F5F7
+
+Blanco
+
+Tarjetas, formularios y superficies
+#FFFFFF
+
+Los colores de estado serán independientes de la identidad visual.
+
+Disponible
+Pendiente
+Confirmado
+Cancelado
+Finalizado
+2.3. Tipografía
+Elemento
+
+Tipografía propuesta
+
+Títulos principales
+
+Barlow Condensed
+
+Subtítulos
+
+Barlow o Inter
+
+Texto general
+
+Inter
+
+Formularios y tablas
+
+Inter
+
+Indicadores numéricos
+
+Inter
+
+La página pública tendrá un estilo comercial e industrial, mientras que los paneles internos tendrán un diseño administrativo más limpio y funcional.
+
+3. Arquitectura general de la interfaz
+La aplicación se dividirá en cuatro experiencias diferentes según el tipo de usuario.
+
+
+Cada área tendrá su propio layout, navegación, páginas y restricciones de acceso. Los componentes comunes deberán reutilizarse para evitar duplicación de código.
+
+4. Vistas del área pública — Visitante
+Son las páginas que cualquier persona podrá consultar sin iniciar sesión.
+
+4.1. Página de inicio
+Ruta: /
+
+HEAVYMACH
+
+Inicio · Maquinaria · Nosotros
+
+MPW Heavy Equipment — Rental & Sales in UAE
+SOLUCIONES PARA CONSTRUCCIÓN Y MINERÍA
+Potencia que mueve grandes proyectos.
+Encuentra maquinaria pesada confiable y solicita una cotización para tu próximo proyecto.
+
+Explorar maquinaria
+
+Contáctanos
+
+24+
+Equipos
+6
+Categorías
+100%
+Compromiso
+Explora nuestras categorías
+Alquiler de Equipos para la Construcción | Santo Domingo | TOP CAT, SRL
+Excavadoras
+
+REAR CAB GLASS | KOMATSU FEL WA DASH-6
+ – Cabglass
+Cargadores
+
+ТОП Бульдозеров 2025 | ТДС Новости
+Bulldozers
+
+Boceto conceptual de la página de inicio. Las cifras son simuladas.
+La página deberá incluir un encabezado con logo y navegación, banner principal, categorías, maquinaria destacada obtenida desde la API, beneficios del servicio, explicación del proceso de alquiler, llamada a la acción, información de contacto y pie de página.
+
+4.2. Catálogo de maquinaria
+Ruta: /maquinaria
+
+Será una de las páginas públicas más importantes.
+
+Catálogo de maquinaria
+Encuentra el equipo adecuado para tu proyecto.
+Buscar maquinaria...
+Categoría
+Todas
+Marca
+Todas
+Precio máximo diario
+S/ 2000
+
+
+Mostrar solo equipos disponibles
+4 equipos encontrados
+Excavadora Caterpillar 320 2024
+ – Frimar Maquinaria
+Excavadora CAT 320
+
+Excavadoras · Caterpillar
+Disponible
+
+S/ 1200 / día
+Maquinaria pesada, agrícola, industrial y equipo ligero | Tracsa Cat®
+Cargador CAT 950
+
+Cargadores · Caterpillar
+Disponible
+
+S/ 950 / día
+Buldoexcavator JCB 3CX - Inchirieri Utilaje Cluj Napoca
+Retroexcavadora JCB 3CX
+
+Retroexcavadoras · JCB
+Alquilada
+
+S/ 750 / día
+中古建設機械輸出|レンタル・リース・修理・販売の【国東重販株式会社】
+Excavadora Komatsu PC200
+
+Excavadoras · Komatsu
+Disponible
+
+S/ 1100 / día
+Demostración interactiva de filtros con datos simulados.
+En la implementación real deberá incluir búsqueda por nombre o modelo, filtros por categoría, marca, precio y fechas, ordenamiento, paginación, tarjetas reutilizables, skeletons de carga y mensajes de error o resultados vacíos.
+
+API requerida: GET /api/machines y GET /api/categories.
+
+4.3. Detalle de maquinaria
+Ruta dinámica: /maquinaria/[id]
+
+Caterpillar 320
+2018 CAT 320 Next Generation - 93 250,00 €
+Caterpillar 320 07  Excavators | Boss Machinery
+CATERPILLAR 320
+Inicio / Maquinaria / Excavadoras
+Excavadora CAT 320
+Disponible
+
+Código: MAQ-001
+S/ 1,200
+por día · referencial
+Potencia
+172 HP
+
+Peso operativo
+22 toneladas
+
+Año
+2023
+
+Horómetro
+1,250 horas
+
+Ubicación
+Lima
+
+Marca
+Caterpillar
+
+Descripción del equipo
+Excavadora hidráulica para trabajos de movimiento de tierras, excavación y proyectos de construcción.
+
+Solicitar cotización
+
+Ficha técnica ilustrativa con datos de prueba.
+La vista tendrá galería de imágenes, ficha técnica, descripción, precio referencial, ubicación, disponibilidad por fechas y maquinaria relacionada.
+
+Si el usuario no ha iniciado sesión, el botón de cotización lo dirigirá al login y, posteriormente, deberá regresar a la maquinaria seleccionada.
+
+API requerida: GET /api/machines/:id y GET /api/machines/:id/availability.
+
+4.4. Páginas públicas complementarias
+Página
+
+Ruta
+
+Contenido
+
+Nosotros
+
+/nosotros
+
+Historia, misión, visión y valores
+
+Servicios
+
+/servicios
+
+Alquiler, transporte y operadores
+
+Contacto
+
+/contacto
+
+Formulario y datos de contacto
+
+Preguntas frecuentes
+
+/preguntas-frecuentes
+
+Condiciones y proceso de alquiler
+
+Términos y condiciones
+
+/terminos
+
+Condiciones del servicio
+
+Política de privacidad
+
+/privacidad
+
+Tratamiento de información
+
+Para el proyecto académico pueden utilizar contenido ficticio claramente identificado como demostrativo.
+
+5. Autenticación
+5.1. Inicio de sesión
+Ruta: /login
+
+HEAVYMACH
+La potencia de tus proyectos comienza aquí.
+Iniciar sesión
+Ingresa tus credenciales para continuar.
+Correo electrónico
+correo@ejemplo.com
+Contraseña
+••••••••
+Ingresar
+
+¿No tienes una cuenta? Regístrate
+
+Prototipo visual no conectado al backend.
+El inicio de sesión será el mismo para todos los usuarios. No debe existir un selector de rol que permita iniciar sesión como administrador.
+
+El backend devolverá el rol real del usuario autenticado y NextAuth gestionará la sesión.
+
+Rol recibido
+
+Redirección
+
+ADMIN
+
+/admin/dashboard
+
+STAFF
+
+/gestion/dashboard
+
+CLIENT
+
+/cliente/dashboard
+
+5.2. Registro
+Ruta: /registro
+
+El formulario deberá solicitar nombres, apellidos, correo electrónico, teléfono, contraseña, confirmación de contraseña y aceptación de los términos y condiciones.
+
+El registro público solamente permitirá crear cuentas de tipo CLIENT. Los empleados y administradores serán gestionados por un administrador autorizado.
+
+5.3. Validaciones
+Campo
+
+Validación propuesta
+
+Nombres
+
+Obligatorio, mínimo 2 caracteres
+
+Apellidos
+
+Obligatorio
+
+Correo
+
+Formato válido
+
+Teléfono
+
+Formato válido según el país
+
+Contraseña
+
+Mínimo 8 caracteres
+
+Confirmación
+
+Debe coincidir con la contraseña
+
+Términos
+
+Aceptación obligatoria
+
+Las mismas reglas deberán comprobarse en el backend. La validación del frontend mejora la experiencia del usuario, pero no reemplaza la seguridad del servidor.
+
+6. Panel del cliente — CLIENT
+El cliente tendrá un área privada en la que podrá gestionar todas sus solicitudes y alquileres, sin acceder a información de otros usuarios.
+
+6.1. Dashboard del cliente
+Ruta: /cliente/dashboard
+
+HEAVYMACH
+
+Mi cuenta
+
+Dashboard
+
+Maquinaria
+
+Cotizaciones
+
+Mis reservas
+
+Historial
+
+Mi perfil
+
+Cerrar sesión
+
+Bienvenido a tu cuenta
+Consulta el estado de tus solicitudes.
+Cotizaciones
+4
+Pendientes
+2
+Reservas activas
+1
+Finalizadas
+3
+Mi reserva activa
+
+A Detailed Guide to Choosing Excavators for Construction Work
+Excavadora CAT 320
+
+Reserva RES-001
+Confirmada
+
+Últimas cotizaciones
+
+COT-001 · Excavadora
+
+Aceptada
+
+COT-002 · Cargador
+
+Pendiente
+
+COT-003 · Motoniveladora
+
+Pendiente
+
+Vista conceptual del cliente con datos simulados.
+6.2. Solicitar cotización
+Ruta: /cliente/cotizaciones/nueva?machineId=...
+
+Esta vista deberá mostrar los datos de la maquinaria seleccionada y un formulario que permita calcular el costo aproximado del alquiler.
+
+Solicitar cotización
+Machine Detail Page - CHESS
+Excavadora CAT 320
+
+MAQ-001
+S/ 1,200 por día
+
+Fecha de inicio
+Fecha de devolución
+Ubicación del proyecto
+Ej. Lurín, Lima
+Tipo de trabajo
+Horas estimadas por día
+8
+
+Incluir operador (S/ 250 por día)
+
+Incluir transporte (S/ 500)
+Observaciones adicionales
+Describe los requerimientos de tu proyecto...
+
+Días de alquiler
+
+3
+
+Costo de maquinaria
+
+S/ 3600
+
+Servicios adicionales
+
+S/ 0
+
+Total referencial
+
+S/ 3600
+Enviar solicitud
+
+Simulación del cálculo sin impuestos. El backend calculará y validará el monto real. Este ejemplo considera la fecha de devolución como el final exclusivo del alquiler.
+6.3. Mis cotizaciones
+Ruta: /cliente/cotizaciones
+
+Deberá presentar todas las solicitudes realizadas por el cliente, permitir filtrar por estado y acceder al detalle de cada una.
+
+Mis cotizaciones
+Código / Equipo
+
+Total
+
+Estado
+
+COT-001
+
+Excavadora CAT 320
+S/ 3,600
+
+Pendiente
+
+COT-002
+
+Cargador CAT 950
+S/ 2,850
+
+Cotizada
+
+COT-003
+
+JCB 3CX
+S/ 1,500
+
+Aceptada
+
+COT-004
+
+Komatsu PC200
+S/ 4,400
+
+Rechazada
+
+Datos de demostración.
+6.4. Detalle de cotización
+Ruta: /cliente/cotizaciones/[id]
+
+Mostrará el código de cotización, maquinaria, fechas solicitadas, servicios adicionales, precio definitivo, estado, observaciones del empleado y acciones disponibles.
+
+Estado
+
+Acciones del cliente
+
+Pendiente
+
+Consultar o cancelar solicitud
+
+Cotizada
+
+Aceptar o rechazar
+
+Aceptada
+
+Consultar y esperar confirmación
+
+Rechazada
+
+Consultar historial
+
+Cancelada
+
+Consultar historial
+
+Expirada
+
+Solicitar una nueva cotización
+
+Los botones deberán aparecer únicamente cuando la transición correspondiente esté permitida por el backend.
+
+6.5. Mis reservas
+Ruta: /cliente/reservas
+
+Mis reservas
+01-Caterpillar-320-07-BM5616-03 hosted at ImgBB — ImgBB
+Excavadora CAT 320
+
+RES-001
+Confirmada
+
+Inicio
+5 de diciembre
+
+Devolución
+8 de diciembre
+
+Monto acordado
+S/ 3,600
+
+JCB 3CX | Backhoe loader | Piccinini Macchine
+Retroexcavadora JCB 3CX
+
+RES-002
+Finalizada
+
+Monto acordado
+S/ 1,500
+
+Ejemplo con reservas ficticias.
+También deberá existir una vista de detalle en /cliente/reservas/[id], donde el cliente pueda visualizar el estado del alquiler y solicitar su cancelación cuando corresponda.
+
+6.6. Mi perfil e historial
+Las rutas serán /cliente/perfil y /cliente/historial. Permitirán editar información personal, consultar operaciones pasadas y cambiar la contraseña mediante un endpoint seguro acordado con el backend.
+
+7. Panel administrativo — ADMIN
+Será la interfaz con mayores permisos y funcionalidades.
+
+7.1. Dashboard administrativo
+Ruta: /admin/dashboard
+
+HEAVYMACH
+
+Administrador
+
+ADMINISTRACIÓN
+Dashboard
+
+Maquinaria
+
+Categorías
+
+Usuarios
+
+Cotizaciones
+
+Reservas
+
+Mantenimiento
+
+Reportes
+
+Auditoría
+
+Configuración
+
+Panel administrativo
+Resumen general de operaciones
+Maquinaria
+24
+Clientes
+56
+Reservas activas
+12
+Ingresos estimados
+S/ 28,400
+Cotizaciones pendientes
+8
+En mantenimiento
+2
+Cotizaciones por mes
+
+
+Estado de la maquinaria
+
+Disponible
+
+16
+
+Alquilada
+
+6
+
+Mantenimiento
+
+2
+
+Diseño conceptual del dashboard administrativo con datos simulados.
+Los indicadores deberán obtenerse de la API mediante consultas reales. El frontend se encargará de representar los resultados, no de simular estadísticas permanentes.
+
+API requerida: GET /api/dashboard/stats.
+
+7.2. Gestión de maquinaria
+Ruta: /gestion/maquinaria
+
+Esta vista será compartida entre administrador y empleado, con diferencias en los botones habilitados.
+
+Gestión de maquinaria
+Nueva maquinaria
+
+Buscar por código, nombre o marca...
+Equipo
+
+Tarifa diaria
+
+Estado
+
+Acciones
+
+CAT 320
+
+MAQ-001
+S/ 1,200
+
+Operativa
+
+CAT 950
+
+MAQ-002
+S/ 950
+
+Operativa
+
+JCB 3CX
+
+MAQ-003
+S/ 750
+
+Mantenimiento
+
+Komatsu PC200
+
+MAQ-004
+S/ 1,100
+
+Inactiva
+
+Vista administrativa. El botón de desactivación no estará disponible para STAFF.
+Formulario de registro y edición de maquinaria
+Las rutas serán /gestion/maquinaria/nueva y /gestion/maquinaria/[id]/editar.
+
+Sección
+
+Campos
+
+Información general
+
+Código, nombre, categoría, marca, modelo
+
+Identificación
+
+Número de serie, año
+
+Ficha técnica
+
+Potencia, peso operativo, horómetro
+
+Información comercial
+
+Tarifa diaria, ubicación
+
+Información operativa
+
+Estado, descripción
+
+Imágenes
+
+Imagen principal y galería
+
+Debe incluir carga de imágenes, vista previa, validación de campos, mensajes de error, botón guardar y botón cancelar. El backend generará o validará los identificadores únicos.
+
+7.3. Gestión de usuarios
+Ruta: /admin/usuarios
+
+Exclusiva del administrador.
+
+Gestión de usuarios
++ Nuevo usuario
+
+Usuario
+
+Rol
+
+Estado
+
+Acción
+
+Carlos Mendoza
+
+admin@example.com
+ADMIN
+
+Activo
+
+Pedro Torres
+
+staff@example.com
+STAFF
+
+Activo
+
+Luis García
+
+cliente@example.com
+CLIENT
+
+Activo
+
+María López
+
+maria@example.com
+CLIENT
+
+Bloqueado
+
+Usuarios ficticios.
+Las funcionalidades serán consultar usuarios, buscar y filtrar por rol, registrar empleados, editar información, cambiar roles, activar o bloquear cuentas y consultar el detalle de cada usuario.
+
+El frontend jamás deberá recibir ni mostrar contraseñas almacenadas o hashes de contraseñas.
+
+7.4. Gestión de categorías
+Ruta: /admin/categorias
+
+Permitirá registrar, editar, consultar, activar y desactivar categorías, además de mostrar el número de equipos asociados.
+
+7.5. Gestión de cotizaciones
+Ruta: /gestion/cotizaciones
+
+Será compartida entre ADMIN y STAFF.
+
+Gestión de cotizaciones
+Pendientes
+8
+Cotizadas
+5
+Aceptadas
+12
+Solicitud
+
+Cliente
+
+Estado
+
+COT-001
+
+Excavadora CAT 320
+Constructora A
+
+Pendiente
+
+COT-002
+
+Cargador CAT 950
+Contratista B
+
+Cotizada
+
+COT-003
+
+JCB 3CX
+Constructora C
+
+Aceptada
+
+En el detalle de una solicitud, el empleado o administrador deberá poder revisar los datos del cliente, modificar los importes permitidos, agregar observaciones, establecer una vigencia y enviar la cotización definitiva.
+
+7.6. Gestión de reservas y alquileres
+Ruta: /gestion/reservas
+
+Debe permitir consultar todas las reservas, filtrar por fechas y estados, confirmar alquileres, registrar el inicio del servicio, finalizar alquileres y aprobar cancelaciones.
+
+Se podrá incorporar un calendario de reservas como funcionalidad complementaria.
+
+Calendario de disponibilidad
+Diciembre 2026
+Lun
+
+Mar
+
+Mié
+
+Jue
+
+Vie
+
+Sáb
+
+Dom
+
+1
+
+2
+
+3
+
+4
+
+5
+
+6
+
+7
+
+8
+
+9
+
+10
+
+11
+
+12
+
+13
+
+14
+
+15
+
+16
+
+17
+
+18
+
+19
+
+20
+
+21
+
+22
+
+23
+
+24
+
+25
+
+26
+
+27
+
+28
+
+29
+
+30
+
+31
+
+Disponible
+Reservado
+Mantenimiento
+Calendario de ejemplo para una unidad de maquinaria.
+La disponibilidad deberá consultarse al backend. No se deberá determinar únicamente mediante los colores del calendario o el estado operativo del equipo.
+
+7.7. Gestión de mantenimiento
+Ruta: /gestion/mantenimientos
+
+Permitirá seleccionar una maquinaria, registrar mantenimientos preventivos o correctivos, establecer fechas, agregar observaciones y actualizar su estado.
+
+Los estados propuestos son programado, en proceso, finalizado y cancelado.
+
+7.8. Reportes
+Rutas: /gestion/reportes y /admin/reportes
+
+El administrador podrá visualizar reportes operativos y financieros, mientras que el empleado solamente tendrá acceso a los operativos.
+
+Reporte administrativo
+Ingresos estimados por alquileres · datos simulados
+S/ 6,5 mil
+S/ 13 mil
+S/ 19,5 mil
+S/ 26 mil
+S/ 32,5 mil
+Jun
+Jul
+Ago
+Sep
+Oct
+Nov
+Jun: Ingresos estimados S/ 8,2 mil
+Jul: Ingresos estimados S/ 11,4 mil
+Ago: Ingresos estimados S/ 9,8 mil
+Sep: Ingresos estimados S/ 15,6 mil
+Oct: Ingresos estimados S/ 21 mil
+Nov: Ingresos estimados S/ 28,4 mil
+Maquinaria más solicitada
+
+0
+8
+16
+24
+32
+Excavadoras
+Cargadores
+Retroexcavadoras
+Bulldozers
+Rodillos
+Excavadoras: Solicitudes 28
+Cargadores: Solicitudes 21
+Retroexcavadoras: Solicitudes 15
+Bulldozers: Solicitudes 9
+Rodillos: Solicitudes 6
+Los filtros incluirán rango de fechas, categoría, maquinaria y estado. También deberá existir la opción de exportar archivos CSV generados por el backend.
+
+7.9. Auditoría
+Ruta: /admin/auditoria
+
+Vista exclusiva del administrador, con una tabla que muestre usuario responsable, acción, recurso afectado, fecha y hora. Será de solo lectura.
+
+7.10. Configuración
+Ruta: /admin/configuracion
+
+Podrá incluir información general de la empresa, datos de contacto y parámetros comerciales configurables. Es una funcionalidad opcional que requerirá endpoints adicionales.
+
+8. Panel del empleado — STAFF
+Ruta: /gestion/dashboard
+
+El empleado utilizará prácticamente los mismos componentes administrativos, pero con un menú y permisos reducidos.
+
+HEAVYMACH
+
+Panel operativo
+
+Dashboard
+
+Maquinaria
+
+Cotizaciones
+
+Reservas
+
+Mantenimiento
+
+Reportes operativos
+
+Mi perfil
+
+Resumen operativo
+Equipos disponibles
+16
+Solicitudes pendientes
+8
+Reservas activas
+6
+Mantenimientos
+2
+Tareas operativas
+
+Revisar cotizaciones pendientes
+
+Confirmar próximas reservas
+
+Consultar mantenimiento programado
+
+El empleado no deberá visualizar el módulo de usuarios, gestión de roles, configuración general, auditoría ni reportes financieros.
+
+No es necesario desarrollar dos sistemas administrativos independientes. Se deberá reutilizar el mismo sidebar, componentes, tablas y formularios, mostrando las opciones correspondientes según los permisos.
+
+9. Mapa completo de páginas y permisos
+Esta tabla será la referencia principal para el enrutamiento del frontend.
+
+Todos
+Admin
+Staff
+Cliente
+Público
+37 rutas visibles en esta selección
+Ruta / Vista
+
+A
+
+E
+
+C
+
+V
+
+/
+
+Inicio
+/maquinaria
+
+Catálogo
+/maquinaria/[id]
+
+Detalle de equipo
+/nosotros
+
+Nosotros
+/servicios
+
+Servicios
+/contacto
+
+Contacto
+/preguntas-frecuentes
+
+Preguntas frecuentes
+/terminos
+
+Términos
+/privacidad
+
+Privacidad
+/login
+
+Inicio de sesión
+/registro
+
+Registro
+/perfil
+
+Perfil propio
+/cliente/dashboard
+
+Dashboard cliente
+/cliente/cotizaciones
+
+Mis cotizaciones
+/cliente/cotizaciones/nueva
+
+Nueva cotización
+/cliente/cotizaciones/[id]
+
+Detalle de cotización
+/cliente/reservas
+
+Mis reservas
+/cliente/reservas/[id]
+
+Detalle de reserva
+/cliente/historial
+
+Historial
+/cliente/perfil
+
+Mi perfil
+/gestion/dashboard
+
+Panel operativo
+/gestion/maquinaria
+
+Gestión de maquinaria
+/gestion/maquinaria/nueva
+
+Registrar equipo
+/gestion/maquinaria/[id]/editar
+
+Editar equipo
+/gestion/cotizaciones
+
+Gestionar cotizaciones
+/gestion/cotizaciones/[id]
+
+Responder cotización
+/gestion/reservas
+
+Gestionar reservas
+/gestion/reservas/[id]
+
+Detalle de alquiler
+/gestion/mantenimientos
+
+Mantenimientos
+/gestion/reportes
+
+Reportes operativos
+/admin/dashboard
+
+Dashboard admin
+/admin/usuarios
+
+Usuarios
+/admin/categorias
+
+Categorías
+/admin/reportes
+
+Reportes financieros
+/admin/auditoria
+
+Auditoría
+/admin/configuracion
+
+Configuración
+/403
+
+Acceso denegado
+A: Administrador · E: Empleado · C: Cliente · V: Visitante
+En total se plantean 37 rutas de interfaz, incluyendo páginas dinámicas, complementarias y de error. Esto no significa que tengan que crear 37 diseños completamente diferentes, puesto que muchos compartirán componentes y layouts.
+
+10. Estructura de carpetas del frontend
+Para que el proyecto sea ordenado, escalable y fácil de mantener, recomiendo utilizar la siguiente estructura con Next.js App Router.
+
+frontend/
+│
+├── public/
+│   ├── images/
+│   │   ├── branding/
+│   │   ├── banners/
+│   │   ├── categories/
+│   │   └── placeholders/
+│   ├── icons/
+│   └── logo.svg
+│
+├── src/
+│   ├── app/
+│   │   │
+│   │   ├── (public)/
+│   │   │   ├── layout.tsx
+│   │   │   ├── page.tsx
+│   │   │   ├── maquinaria/
+│   │   │   │   ├── page.tsx
+│   │   │   │   └── [id]/
+│   │   │   │       └── page.tsx
+│   │   │   ├── nosotros/
+│   │   │   ├── servicios/
+│   │   │   ├── contacto/
+│   │   │   ├── preguntas-frecuentes/
+│   │   │   ├── terminos/
+│   │   │   └── privacidad/
+│   │   │
+│   │   ├── (auth)/
+│   │   │   ├── layout.tsx
+│   │   │   ├── login/
+│   │   │   └── registro/
+│   │   │
+│   │   ├── cliente/
+│   │   │   ├── layout.tsx
+│   │   │   ├── dashboard/
+│   │   │   ├── cotizaciones/
+│   │   │   │   ├── page.tsx
+│   │   │   │   ├── nueva/
+│   │   │   │   └── [id]/
+│   │   │   ├── reservas/
+│   │   │   │   ├── page.tsx
+│   │   │   │   └── [id]/
+│   │   │   ├── historial/
+│   │   │   └── perfil/
+│   │   │
+│   │   ├── gestion/
+│   │   │   ├── layout.tsx
+│   │   │   ├── dashboard/
+│   │   │   ├── maquinaria/
+│   │   │   │   ├── page.tsx
+│   │   │   │   ├── nueva/
+│   │   │   │   └── [id]/
+│   │   │   │       └── editar/
+│   │   │   ├── cotizaciones/
+│   │   │   ├── reservas/
+│   │   │   ├── mantenimientos/
+│   │   │   └── reportes/
+│   │   │
+│   │   ├── admin/
+│   │   │   ├── layout.tsx
+│   │   │   ├── dashboard/
+│   │   │   ├── usuarios/
+│   │   │   ├── categorias/
+│   │   │   ├── reportes/
+│   │   │   ├── auditoria/
+│   │   │   └── configuracion/
+│   │   │
+│   │   ├── api/
+│   │   │   ├── auth/
+│   │   │   │   └── [...nextauth]/
+│   │   │   │       └── route.ts
+│   │   │   └── backend/
+│   │   │       └── [...path]/
+│   │   │           └── route.ts
+│   │   │
+│   │   ├── perfil/
+│   │   ├── 403/
+│   │   ├── not-found.tsx
+│   │   ├── error.tsx
+│   │   ├── loading.tsx
+│   │   ├── layout.tsx
+│   │   ├── globals.css
+│   │   ├── sitemap.ts
+│   │   └── robots.ts
+│   │
+│   ├── components/
+│   │   ├── ui/
+│   │   ├── layout/
+│   │   ├── auth/
+│   │   ├── machines/
+│   │   ├── quotes/
+│   │   ├── reservations/
+│   │   ├── maintenance/
+│   │   ├── dashboard/
+│   │   └── shared/
+│   │
+│   ├── services/
+│   │   ├── auth.service.ts
+│   │   ├── machine.service.ts
+│   │   ├── category.service.ts
+│   │   ├── user.service.ts
+│   │   ├── quote.service.ts
+│   │   ├── reservation.service.ts
+│   │   ├── maintenance.service.ts
+│   │   ├── dashboard.service.ts
+│   │   ├── upload.service.ts
+│   │   ├── audit.service.ts
+│   │   └── report.service.ts
+│   │
+│   ├── hooks/
+│   │   ├── useAuth.ts
+│   │   ├── usePermissions.ts
+│   │   ├── useMachines.ts
+│   │   ├── usePagination.ts
+│   │   └── useDebounce.ts
+│   │
+│   ├── types/
+│   │   ├── auth.ts
+│   │   ├── user.ts
+│   │   ├── machine.ts
+│   │   ├── category.ts
+│   │   ├── quote.ts
+│   │   ├── reservation.ts
+│   │   ├── maintenance.ts
+│   │   └── api.ts
+│   │
+│   ├── schemas/
+│   │   ├── auth.schema.ts
+│   │   ├── machine.schema.ts
+│   │   ├── quote.schema.ts
+│   │   └── user.schema.ts
+│   │
+│   ├── lib/
+│   │   ├── api.ts
+│   │   ├── auth.ts
+│   │   ├── permissions.ts
+│   │   ├── utils.ts
+│   │   └── constants.ts
+│   │
+│   ├── config/
+│   │   └── navigation.ts
+│   │
+│   ├── mocks/
+│   │   ├── machines.json
+│   │   ├── users.json
+│   │   ├── quotes.json
+│   │   └── reservations.json
+│   │
+│   └── middleware.ts
+│
+├── tests/
+├── .env.local
+├── .env.example
+├── .gitignore
+├── next.config.mjs
+├── tsconfig.json
+├── package.json
+├── package-lock.json
+└── README.md
+Las carpetas entre paréntesis, como (public) y (auth), son grupos de rutas que permiten organizar diferentes layouts sin modificar las URLs públicas. Las carpetas de rutas abreviadas en este esquema deberán contener sus respectivos archivos page.tsx.
+
+11. Componentes reutilizables
+El frontend no deberá construir todos los elementos directamente dentro de las páginas. Se recomienda dividirlos de la siguiente manera.
+
+Componente
+
+Responsabilidad
+
+Header.tsx
+
+Encabezado público
+
+Navbar.tsx
+
+Navegación pública
+
+Footer.tsx
+
+Pie de página
+
+Sidebar.tsx
+
+Menú privado según rol
+
+DashboardHeader.tsx
+
+Encabezado administrativo
+
+MobileMenu.tsx
+
+Navegación móvil
+
+Breadcrumb.tsx
+
+Ruta de navegación
+
+MachineCard.tsx
+
+Tarjeta de maquinaria
+
+MachineGrid.tsx
+
+Cuadrícula de equipos
+
+MachineFilters.tsx
+
+Filtros del catálogo
+
+MachineForm.tsx
+
+Registro y edición de equipos
+
+ImageGallery.tsx
+
+Galería de fotografías
+
+ImageUploader.tsx
+
+Carga y vista previa de imágenes
+
+QuoteForm.tsx
+
+Formulario de cotización
+
+QuoteSummary.tsx
+
+Resumen de importes
+
+QuoteTable.tsx
+
+Tabla de cotizaciones
+
+ReservationCard.tsx
+
+Tarjeta de reserva
+
+ReservationTable.tsx
+
+Tabla de reservas
+
+AvailabilityCalendar.tsx
+
+Disponibilidad por fechas
+
+MaintenanceForm.tsx
+
+Registro de mantenimiento
+
+UserTable.tsx
+
+Tabla de usuarios
+
+RoleSelector.tsx
+
+Asignación administrativa de roles
+
+StatCard.tsx
+
+Indicadores del dashboard
+
+RevenueChart.tsx
+
+Gráfico financiero
+
+FleetStatusChart.tsx
+
+Estado de la flota
+
+DataTable.tsx
+
+Tabla reutilizable
+
+Pagination.tsx
+
+Paginación
+
+StatusBadge.tsx
+
+Indicadores de estado
+
+ConfirmDialog.tsx
+
+Confirmación de acciones
+
+ProtectedRoute.tsx
+
+Control de acceso visual
+
+PermissionGuard.tsx
+
+Mostrar acciones autorizadas
+
+LoadingSkeleton.tsx
+
+Carga de información
+
+EmptyState.tsx
+
+Ausencia de resultados
+
+ErrorState.tsx
+
+Errores de comunicación
+
+SearchInput.tsx
+
+Búsquedas reutilizables
+
+No es obligatorio implementar exactamente estos 35 componentes en archivos separados, pero sirven como referencia para una buena modularización.
+
+12. Configuración inicial del proyecto
+Tu compañero podrá iniciar el proyecto desde el repositorio compartido de GitHub.
+
+12.1. Creación del frontend
+npx create-next-app@15 frontend --typescript --tailwind --eslint --app --src-dir --use-npm --import-alias "@/*"
+
+Ingresar al proyecto:
+
+cd frontend
+
+12.2. Instalación de dependencias
+npm install next-auth@4
+npm install lucide-react
+npm install react-hook-form
+npm install zod @hookform/resolvers
+npm install recharts
+npm install sonner
+npm install clsx tailwind-merge
+
+Opcionalmente, si deciden utilizar Axios:
+
+npm install axios
+
+No es necesario utilizar Axios y Fetch simultáneamente para todas las peticiones. Fetch es suficiente para el proyecto.
+
+12.3. Ejecución local
+npm run dev
+
+La aplicación se podrá ejecutar en:
+
+http://localhost:3000
+Para comprobar que el proyecto puede compilarse para producción:
+
+npm run build
+npm run start
+
+Los comandos corresponden a la propuesta de Next.js 15 con NextAuth 4. Se deberá verificar la compatibilidad de las versiones instaladas y conservar el archivo package-lock.json en GitHub.
+
+13. Variables de entorno
+El frontend deberá tener un archivo .env.local que no se subirá a GitHub.
+
+API_URL=http://localhost:5000/api
+
+NEXTAUTH_URL=http://localhost:3000
+NEXTAUTH_SECRET=GENERAR_CLAVE_SECRETA
+
+NEXT_PUBLIC_APP_NAME=HeavyMach Perú
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+NEXT_PUBLIC_CURRENCY=PEN
+También deberá existir un archivo .env.example con la estructura de configuración, pero sin contraseñas ni secretos reales.
+
+Para producción se reemplazará API_URL por la dirección pública del backend en Render y NEXTAUTH_URL por la dirección del frontend en Vercel.
+
+No deberán existir credenciales de MongoDB, claves privadas de Cloudinary o secretos de firma del JWT del backend dentro de variables públicas del frontend.
+
+14. Tipos de datos en TypeScript
+Esta sección es fundamental para que tú y tu compañero puedan manejar la misma estructura de información.
+
+14.1. Roles
+Archivo: src/types/auth.ts
+
+export type Role = "ADMIN" | "STAFF" | "CLIENT";
+
+El visitante no necesita un rol almacenado, puesto que representa una sesión inexistente.
+
+14.2. Usuario
+Archivo: src/types/user.ts
+
+import type { Role } from "./auth";
+
+export interface User {
+  _id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string;
+  role: Role;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+14.3. Maquinaria
+Archivo: src/types/machine.ts
+
+export type MachineStatus =
+  | "OPERATIONAL"
+  | "MAINTENANCE"
+  | "OUT_OF_SERVICE";
+
+export interface Machine {
+  _id: string;
+  code: string;
+  name: string;
+  categoryId: string;
+  brand: string;
+  model: string;
+  serialNumber: string;
+  year: number;
+  powerHP: number;
+  operatingWeight: number;
+  hourMeter: number;
+  dailyRate: number;
+  location: string;
+  description: string;
+  images: string[];
+  operationalStatus: MachineStatus;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+El estado operativo no debe confundirse con la disponibilidad temporal. Una maquinaria puede estar operativa, pero reservada para determinadas fechas.
+
+14.4. Categorías
+export interface Category {
+  _id: string;
+  name: string;
+  description: string;
+  image?: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+14.5. Cotizaciones
+export type QuoteStatus =
+  | "PENDING"
+  | "QUOTED"
+  | "ACCEPTED"
+  | "REJECTED"
+  | "CANCELLED"
+  | "EXPIRED";
+
+export interface Quote {
+  _id: string;
+  code: string;
+  userId: string;
+  machineId: string;
+
+  startDate: string;
+  endDate: string;
+  projectLocation: string;
+  workType: string;
+  dailyHours: number;
+
+  includeOperator: boolean;
+  includeTransport: boolean;
+
+  estimatedTotal: number;
+  finalTotal?: number;
+
+  observations?: string;
+  staffObservations?: string;
+  validUntil?: string;
+
+  status: QuoteStatus;
+
+  createdAt: string;
+  updatedAt: string;
+}
+
+14.6. Reservas
+export type ReservationStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "CANCELLED";
+
+export interface Reservation {
+  _id: string;
+  code: string;
+  quoteId: string;
+  userId: string;
+  machineId: string;
+
+  startDate: string;
+  endDate: string;
+  total: number;
+
+  status: ReservationStatus;
+  cancellationRequestedAt?: string;
+
+  createdAt: string;
+  updatedAt: string;
+}
+
+14.7. Mantenimientos
+export type MaintenanceStatus =
+  | "SCHEDULED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "CANCELLED";
+
+export interface Maintenance {
+  _id: string;
+  machineId: string;
+
+  type: "PREVENTIVE" | "CORRECTIVE";
+
+  startDate: string;
+  endDate: string;
+
+  description: string;
+  cost: number;
+  status: MaintenanceStatus;
+
+  createdAt: string;
+  updatedAt: string;
+}
+
+14.8. Respuestas de la API
+export interface ApiResponse<T> {
+  success: boolean;
+  message: string;
+  data: T;
+}
+
+export interface Pagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface PaginatedResponse<T> {
+  success: boolean;
+  message: string;
+  data: T[];
+  pagination: Pagination;
+}
+
+export interface ApiError {
+  success: false;
+  message: string;
+  errors?: Record<string, string[]>;
+}
+
+Estas interfaces constituyen una propuesta de contrato. Tú deberás utilizar los mismos nombres de campos en Express o acordar los ajustes con tu compañero antes de empezar la integración.
+
+15. Autenticación, roles y permisos
+15.1. Arquitectura de autenticación
+Recomiendo utilizar NextAuth como administrador de sesiones del frontend y Express como responsable de validar las credenciales y autorizar las operaciones.
+
+
+El JWT del backend no deberá guardarse en localStorage. Se recomienda conservarlo en el mecanismo de sesión seguro de NextAuth y utilizar Route Handlers del lado servidor para realizar las peticiones protegidas a Express.
+
+15.2. Respuesta esperada del backend al iniciar sesión
+{
+  "success": true,
+  "message": "Inicio de sesión exitoso",
+  "data": {
+    "accessToken": "JWT_GENERADO_POR_EXPRESS",
+    "user": {
+      "_id": "USER_ID",
+      "firstName": "Carlos",
+      "lastName": "Mendoza",
+      "email": "admin@example.com",
+      "role": "ADMIN",
+      "active": true
+    }
+  }
+}
+
+La configuración de NextAuth deberá utilizar CredentialsProvider, enviar las credenciales a tu endpoint, almacenar la identidad y el rol mediante el callback JWT y exponer al cliente solamente los datos de sesión necesarios.
+
+El token de acceso de Express no se deberá incluir en la sesión pública accesible mediante useSession().
+
+15.3. Matriz de permisos en código
+Archivo: src/lib/permissions.ts
+
+import type { Role } from "@/types/auth";
+
+export const permissions = {
+  "machines:create": ["ADMIN", "STAFF"],
+  "machines:update": ["ADMIN", "STAFF"],
+  "machines:deactivate": ["ADMIN"],
+
+  "categories:manage": ["ADMIN"],
+
+  "users:manage": ["ADMIN"],
+  "users:assign-role": ["ADMIN"],
+
+  "quotes:create": ["CLIENT"],
+  "quotes:read-own": ["CLIENT"],
+  "quotes:respond-own": ["CLIENT"],
+  "quotes:manage": ["ADMIN", "STAFF"],
+
+  "reservations:read-own": ["CLIENT"],
+  "reservations:cancel-own": ["CLIENT"],
+  "reservations:manage": ["ADMIN", "STAFF"],
+
+  "maintenance:manage": ["ADMIN", "STAFF"],
+
+  "reports:operational": ["ADMIN", "STAFF"],
+  "reports:financial": ["ADMIN"],
+
+  "audit:read": ["ADMIN"],
+  "settings:manage": ["ADMIN"],
+} as const satisfies Record<string, readonly Role[]>;
+
+export type Permission = keyof typeof permissions;
+
+export function hasPermission(
+  role: Role | undefined,
+  permission: Permission
+): boolean {
+  if (!role) return false;
+
+  const allowedRoles: readonly Role[] =
+    permissions[permission];
+
+  return allowedRoles.includes(role);
+}
+
+15.4. Componente para mostrar botones según permisos
+"use client";
+
+import { useSession } from "next-auth/react";
+import {
+  hasPermission,
+  type Permission,
+} from "@/lib/permissions";
+import type { ReactNode } from "react";
+
+interface Props {
+  permission: Permission;
+  children: ReactNode;
+}
+
+export default function PermissionGuard({
+  permission,
+  children,
+}: Props) {
+  const { data: session } = useSession();
+
+  const allowed = hasPermission(
+    session?.user?.role,
+    permission
+  );
+
+  if (!allowed) return null;
+
+  return <>{children}</>;
+}
+
+Para utilizarlo se deberá ampliar la definición de tipos de NextAuth, incorporando role e id a la sesión de usuario, y configurar SessionProvider para los componentes cliente.
+
+Ejemplo de uso:
+
+<PermissionGuard permission="machines:deactivate">
+  <button>Desactivar maquinaria</button>
+</PermissionGuard>
+
+De esta forma, el empleado podrá editar maquinaria, pero no visualizará el botón de desactivación.
+
+15.5. Protección de rutas
+Archivo: src/middleware.ts, para la arquitectura propuesta con Next.js 15 y NextAuth 4.
+
+import { getToken } from "next-auth/jwt";
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+
+export async function middleware(
+  req: NextRequest
+) {
+  const token = await getToken({
+    req,
+    secret: process.env.NEXTAUTH_SECRET,
+  });
+
+  const pathname = req.nextUrl.pathname;
+
+  if (!token) {
+    const loginUrl = new URL("/login", req.url);
+
+    loginUrl.searchParams.set(
+      "callbackUrl",
+      pathname + req.nextUrl.search
+    );
+
+    return NextResponse.redirect(loginUrl);
+  }
+
+  const role = token.role;
+
+  if (
+    pathname.startsWith("/admin") &&
+    role !== "ADMIN"
+  ) {
+    return NextResponse.redirect(
+      new URL("/403", req.url)
+    );
+  }
+
+  if (
+    pathname.startsWith("/gestion") &&
+    !["ADMIN", "STAFF"].includes(String(role))
+  ) {
+    return NextResponse.redirect(
+      new URL("/403", req.url)
+    );
+  }
+
+  if (
+    pathname.startsWith("/cliente") &&
+    role !== "CLIENT"
+  ) {
+    return NextResponse.redirect(
+      new URL("/403", req.url)
+    );
+  }
+
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: [
+    "/admin/:path*",
+    "/gestion/:path*",
+    "/cliente/:path*",
+    "/perfil",
+  ],
+};
+
+Este middleware es una primera barrera de acceso. Los layouts privados y los Route Handlers también deberán verificar la sesión, mientras que Express verificará el JWT y los permisos actuales antes de entregar información o realizar modificaciones.
+
+Asimismo, cualquier callbackUrl utilizada después del login deberá validarse para evitar redirecciones a sitios externos.
+
+16. Comunicación entre frontend y backend
+Esta es la parte que tendrán que coordinar desde el primer día.
+
+
+16.1. Servicio base para peticiones
+Archivo: src/lib/api.ts
+
+export async function apiFetch<T>(
+  endpoint: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const headers = new Headers(options.headers);
+
+  if (
+    options.body &&
+    !(options.body instanceof FormData) &&
+    !headers.has("Content-Type")
+  ) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const response = await fetch(
+    `/api/backend${endpoint}`,
+    {
+      ...options,
+      headers,
+      cache: "no-store",
+    }
+  );
+
+  if (response.status === 401) {
+    throw new Error("Tu sesión ha expirado");
+  }
+
+  if (response.status === 403) {
+    throw new Error("No tienes permisos");
+  }
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.message || "Ocurrió un error"
+    );
+  }
+
+  return data as T;
+}
+
+Esta función está pensada para peticiones realizadas desde componentes cliente a los Route Handlers del propio frontend. Los Server Components podrán utilizar una función exclusiva de servidor para consultar Express directamente.
+
+16.2. Servicio de maquinaria
+Archivo: src/services/machine.service.ts
+
+import { apiFetch } from "@/lib/api";
+import type { Machine } from "@/types/machine";
+import type {
+  ApiResponse,
+  PaginatedResponse,
+} from "@/types/api";
+
+export const machineService = {
+  getAll: (query = "") =>
+    apiFetch<PaginatedResponse<Machine>>(
+      `/machines${query ? `?${query}` : ""}`
+    ),
+
+  getById: (id: string) =>
+    apiFetch<ApiResponse<Machine>>(
+      `/machines/${id}`
+    ),
+
+  create: (data: Partial<Machine>) =>
+    apiFetch<ApiResponse<Machine>>("/machines", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  update: (id: string, data: Partial<Machine>) =>
+    apiFetch<ApiResponse<Machine>>(
+      `/machines/${id}`,
+      {
+        method: "PUT",
+        body: JSON.stringify(data),
+      }
+    ),
+
+  deactivate: (id: string) =>
+    apiFetch<ApiResponse<Machine>>(
+      `/machines/${id}`,
+      {
+        method: "DELETE",
+      }
+    ),
+};
+
+Para el proyecto definitivo, se recomienda definir tipos separados como CreateMachineDTO y UpdateMachineDTO, en lugar de utilizar Partial<Machine> para todas las operaciones.
+
+16.3. APIs integradas de Next.js
+La ruta propuesta:
+
+src/app/api/backend/[...path]/route.ts
+Actuará como intermediaria entre el navegador y Express, recuperando el token de la sesión de NextAuth y enviándolo al backend en la cabecera:
+
+Authorization: Bearer JWT_DEL_BACKEND
+No deberá funcionar como un proxy abierto. Se deberán limitar las rutas y métodos permitidos, comprobar la sesión cuando sea necesaria, reenviar los códigos HTTP correspondientes, controlar peticiones que modifican datos y evitar cachear información privada.
+
+Esto permitirá aplicar también la semana 12 del curso, correspondiente a las APIs integradas de Next.js, sin duplicar la lógica de negocio del backend.
+
+17. Contrato de endpoints que necesita el frontend
+Esta tabla actualiza los endpoints de la propuesta anterior para incluir roles, usuarios y auditoría.
+
+Método
+
+Endpoint de Express
+
+Roles
+
+POST
+
+/api/auth/register
+
+Público
+
+POST
+
+/api/auth/login
+
+Público
+
+GET
+
+/api/auth/me
+
+Autenticados
+
+PATCH
+
+/api/users/me
+
+Autenticados
+
+PATCH
+
+/api/users/me/password
+
+Autenticados
+
+GET
+
+/api/users
+
+ADMIN
+
+POST
+
+/api/users
+
+ADMIN
+
+GET
+
+/api/users/:id
+
+ADMIN
+
+PATCH
+
+/api/users/:id
+
+ADMIN
+
+PATCH
+
+/api/users/:id/role
+
+ADMIN
+
+PATCH
+
+/api/users/:id/status
+
+ADMIN
+
+GET
+
+/api/machines
+
+Público
+
+GET
+
+/api/machines/:id
+
+Público
+
+GET
+
+/api/machines/:id/availability
+
+Público
+
+POST
+
+/api/machines
+
+ADMIN, STAFF
+
+PUT
+
+/api/machines/:id
+
+ADMIN, STAFF
+
+DELETE
+
+/api/machines/:id
+
+ADMIN
+
+GET
+
+/api/categories
+
+Público
+
+POST
+
+/api/categories
+
+ADMIN
+
+PUT
+
+/api/categories/:id
+
+ADMIN
+
+DELETE
+
+/api/categories/:id
+
+ADMIN
+
+POST
+
+/api/quotes
+
+CLIENT
+
+GET
+
+/api/quotes/me
+
+CLIENT
+
+GET
+
+/api/quotes
+
+ADMIN, STAFF
+
+GET
+
+/api/quotes/:id
+
+Según rol y propiedad
+
+PATCH
+
+/api/quotes/:id/respond
+
+ADMIN, STAFF
+
+PATCH
+
+/api/quotes/:id/decision
+
+CLIENT propietario
+
+PATCH
+
+/api/quotes/:id/cancel
+
+CLIENT propietario
+
+POST
+
+/api/reservations
+
+ADMIN, STAFF
+
+GET
+
+/api/reservations
+
+ADMIN, STAFF
+
+GET
+
+/api/reservations/me
+
+CLIENT
+
+GET
+
+/api/reservations/:id
+
+Según rol y propiedad
+
+PATCH
+
+/api/reservations/:id/status
+
+ADMIN, STAFF
+
+POST
+
+/api/reservations/:id/cancel-request
+
+CLIENT propietario
+
+GET
+
+/api/maintenances
+
+ADMIN, STAFF
+
+POST
+
+/api/maintenances
+
+ADMIN, STAFF
+
+PATCH
+
+/api/maintenances/:id
+
+ADMIN, STAFF
+
+GET
+
+/api/dashboard/stats
+
+Según rol
+
+GET
+
+/api/reports/operational
+
+ADMIN, STAFF
+
+GET
+
+/api/reports/financial
+
+ADMIN
+
+GET
+
+/api/reports/reservations
+
+ADMIN, STAFF
+
+POST
+
+/api/uploads
+
+ADMIN, STAFF
+
+GET
+
+/api/audit-logs
+
+ADMIN
+
+GET
+
+/api/settings
+
+ADMIN
+
+PATCH
+
+/api/settings
+
+ADMIN
+
+GET
+
+/api/health
+
+Público
+
+Se plantean 46 endpoints potenciales para la versión ampliada. Los módulos opcionales no necesitan implementarse desde el inicio.
+
+Ejemplo de filtros y paginación
+GET /api/machines?categoryId=123&brand=Caterpillar&page=1&limit=12
+Respuesta esperada:
+
+{
+  "success": true,
+  "message": "Maquinaria obtenida correctamente",
+  "data": [
+    {
+      "_id": "MACHINE_ID",
+      "code": "MAQ-001",
+      "name": "Excavadora CAT 320",
+      "brand": "Caterpillar",
+      "dailyRate": 1200,
+      "operationalStatus": "OPERATIONAL",
+      "active": true,
+      "images": []
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 12,
+    "total": 24,
+    "totalPages": 2
+  }
+}
+
+La disponibilidad para una fecha determinada deberá consultarse específicamente al backend:
+
+GET /api/machines/MACHINE_ID/availability?startDate=2026-12-05&endDate=2026-12-08
+18. Estados y flujos que debe manejar el frontend
+18.1. Flujo de una cotización
+
+Flujo principal cuando existe disponibilidad. La cancelación, los conflictos de fechas y otros errores deberán manejarse como caminos adicionales.
+18.2. Estados de una reserva
+
+Estado
+
+Acción administrativa
+
+Pendiente
+
+Confirmar o cancelar
+
+Confirmada
+
+Iniciar alquiler o gestionar cancelación
+
+En curso
+
+Finalizar alquiler
+
+Finalizada
+
+Consultar historial
+
+Cancelada
+
+Consultar historial
+
+Todas las transiciones estarán sujetas a las reglas de negocio del backend.
+
+19. Requerimientos funcionales del frontend
+Estos requerimientos pueden incluirse directamente en el informe del proyecto.
+
+Código
+
+Requerimiento
+
+RF-F01
+
+Visualizar la página principal
+
+RF-F02
+
+Consultar el catálogo de maquinaria
+
+RF-F03
+
+Buscar y filtrar equipos
+
+RF-F04
+
+Visualizar fichas técnicas
+
+RF-F05
+
+Consultar disponibilidad por fechas
+
+RF-F06
+
+Registrar cuentas de clientes
+
+RF-F07
+
+Iniciar y cerrar sesión
+
+RF-F08
+
+Redirigir al usuario según su rol
+
+RF-F09
+
+Restringir vistas según permisos
+
+RF-F10
+
+Editar el perfil personal
+
+RF-F11
+
+Solicitar cotizaciones
+
+RF-F12
+
+Visualizar costos referenciales
+
+RF-F13
+
+Consultar cotizaciones propias
+
+RF-F14
+
+Aceptar o rechazar cotizaciones
+
+RF-F15
+
+Consultar reservas propias
+
+RF-F16
+
+Solicitar cancelaciones
+
+RF-F17
+
+Consultar historial de alquileres
+
+RF-F18
+
+Visualizar dashboard administrativo
+
+RF-F19
+
+Registrar maquinaria
+
+RF-F20
+
+Editar maquinaria
+
+RF-F21
+
+Desactivar maquinaria
+
+RF-F22
+
+Cargar imágenes de equipos
+
+RF-F23
+
+Gestionar categorías
+
+RF-F24
+
+Consultar usuarios
+
+RF-F25
+
+Registrar empleados
+
+RF-F26
+
+Gestionar roles de usuario
+
+RF-F27
+
+Activar o bloquear usuarios
+
+RF-F28
+
+Gestionar cotizaciones comerciales
+
+RF-F29
+
+Gestionar reservas y alquileres
+
+RF-F30
+
+Registrar y consultar mantenimientos
+
+RF-F31
+
+Consultar reportes operativos
+
+RF-F32
+
+Consultar reportes financieros
+
+RF-F33
+
+Exportar reportes
+
+RF-F34
+
+Consultar registros de auditoría
+
+RF-F35
+
+Mostrar notificaciones de operaciones
+
+RF-F36
+
+Mostrar estados de carga y errores
+
+RF-F37
+
+Gestionar configuraciones administrativas
+
+20. Requerimientos no funcionales
+Código
+
+Requerimiento
+
+Criterio propuesto
+
+RNF-F01
+
+Responsividad
+
+Compatible con móvil, tablet y escritorio
+
+RNF-F02
+
+Usabilidad
+
+Navegación intuitiva y consistente
+
+RNF-F03
+
+Seguridad
+
+Sesiones seguras y protección de rutas
+
+RNF-F04
+
+Rendimiento
+
+Optimización de imágenes y componentes
+
+RNF-F05
+
+Mantenibilidad
+
+Componentes y servicios reutilizables
+
+RNF-F06
+
+Accesibilidad
+
+Etiquetas, contraste y navegación por teclado
+
+RNF-F07
+
+Compatibilidad
+
+Chrome, Firefox, Edge y Safari
+
+RNF-F08
+
+Escalabilidad
+
+Arquitectura modular
+
+RNF-F09
+
+SEO
+
+Metadatos dinámicos y sitemap
+
+RNF-F10
+
+Integración
+
+Consumo correcto de la API REST
+
+RNF-F11
+
+Disponibilidad
+
+Aplicación desplegada en Vercel
+
+RNF-F12
+
+Control de versiones
+
+GitHub y ramas de desarrollo
+
+RNF-F13
+
+Manejo de errores
+
+Mensajes comprensibles
+
+RNF-F14
+
+Consistencia visual
+
+Paleta, tipografía y componentes comunes
+
+21. Diseño responsivo
+El frontend deberá adaptarse correctamente a diferentes dispositivos, no únicamente a una computadora.
+
+
+Escritorio
+
+1280 px o más
+
+Tablet
+
+768–1279 px
+
+Móvil
+
+Menos de 768 px
+Elemento
+
+Móvil
+
+Tablet
+
+Escritorio
+
+Catálogo
+
+1 columna
+
+2 columnas
+
+3–4 columnas
+
+Sidebar
+
+Menú desplegable
+
+Colapsable
+
+Fijo
+
+Formularios
+
+1 columna
+
+2 columnas
+
+2–3 columnas
+
+Indicadores
+
+1–2 columnas
+
+2 columnas
+
+4 columnas
+
+Tablas
+
+Scroll horizontal
+
+Compactas
+
+Completas
+
+Ficha técnica
+
+Vertical
+
+Adaptable
+
+Dos columnas
+
+Galería
+
+Carrusel
+
+Cuadrícula
+
+Galería amplia
+
+22. Renderizado, rendimiento y SEO
+Esta parte permitirá demostrar que el proyecto utiliza Next.js aprovechando sus características y no solamente como una aplicación React tradicional.
+
+Página
+
+Estrategia recomendada
+
+Inicio
+
+Renderizado estático con revalidación
+
+Nosotros
+
+SSG
+
+Servicios
+
+SSG
+
+Contacto
+
+SSG con formulario cliente
+
+Catálogo
+
+SSR con filtros interactivos CSR
+
+Detalle de maquinaria
+
+SSR o revalidación
+
+Login y registro
+
+Formularios CSR
+
+Dashboard privado
+
+SSR autenticado y componentes CSR
+
+Tablas administrativas
+
+CSR para filtros e interacciones
+
+Sitemap
+
+Generado desde Next.js
+
+SEO de las páginas públicas
+Cada ficha de maquinaria deberá tener un título y descripción personalizados.
+
+Ejemplo:
+
+export const metadata = {
+  title: "Alquiler de maquinaria pesada | HeavyMach Perú",
+  description:
+    "Consulta nuestro catálogo de maquinaria pesada y solicita cotizaciones para proyectos de construcción y minería.",
+};
+
+Para el detalle de los equipos podrán utilizar generateMetadata() y obtener información de la maquinaria desde el backend.
+
+También deberán implementar sitemap.ts, robots.ts, imágenes mediante next/image, fuentes optimizadas, rutas semánticas, etiquetas alternativas para fotografías y metadatos Open Graph.
+
+Las páginas privadas deberán excluirse de la indexación. Esto no sustituye la autenticación ni la autorización.
+
+23. Manejo de errores y notificaciones
+El frontend deberá controlar los diferentes resultados que pueda devolver tu API.
+
+Código HTTP
+
+Comportamiento de la interfaz
+
+200
+
+Mostrar resultado exitoso
+
+201
+
+Confirmar creación
+
+204
+
+Confirmar operación sin contenido
+
+400
+
+Mostrar datos incorrectos
+
+401
+
+Solicitar inicio de sesión
+
+403
+
+Mostrar acceso denegado
+
+404
+
+Mostrar recurso no encontrado
+
+409
+
+Mostrar conflicto de disponibilidad o duplicidad
+
+422
+
+Mostrar errores de validación
+
+429
+
+Informar exceso de solicitudes
+
+500
+
+Mostrar error general
+
+503
+
+Informar indisponibilidad temporal
+
+Operación exitosa
+
+La maquinaria se registró correctamente.
+Error al confirmar reserva
+
+La maquinaria ya está reservada para esas fechas.
+Sesión expirada
+
+Vuelve a iniciar sesión para continuar.
+Solicitud recibida
+
+Tu cotización está pendiente de revisión.
+También deben existir skeletons mientras se carga información, mensajes cuando una tabla esté vacía, botones deshabilitados durante el envío de formularios y cuadros de confirmación para acciones importantes.
+
+24. ¿Cómo puede avanzar tu compañero sin esperar al backend?
+Esta es una de las decisiones más importantes para que ambos puedan trabajar en paralelo.
+
+El frontend deberá contar inicialmente con datos simulados dentro de src/mocks/.
+
+Por ejemplo, machines.json:
+
+[
+  {
+    "_id": "machine-001",
+    "code": "MAQ-001",
+    "name": "Excavadora CAT 320",
+    "categoryId": "category-001",
+    "brand": "Caterpillar",
+    "model": "320",
+    "serialNumber": "DEMO-001",
+    "year": 2023,
+    "powerHP": 172,
+    "operatingWeight": 22,
+    "hourMeter": 1250,
+    "dailyRate": 1200,
+    "location": "Lima",
+    "description": "Equipo de movimiento de tierras",
+    "images": [
+      "/images/placeholders/excavadora.jpg"
+    ],
+    "operationalStatus": "OPERATIONAL",
+    "active": true,
+    "createdAt": "2026-11-30T00:00:00Z",
+    "updatedAt": "2026-11-30T00:00:00Z"
+  }
+]
+
+Los servicios podrán utilizar esos datos durante el desarrollo visual y posteriormente reemplazar su origen por las peticiones a Express.
+
+Tu trabajo
+
+Backend y API REST
+Contrato JSON
+
+Campos y endpoints acordados
+Tu compañero
+
+Interfaces con datos simulados
+Integración mediante servicios
+
+Los mocks deberán utilizarse exclusivamente para desarrollo y demostraciones controladas. No deberán permitir saltarse la autenticación en la aplicación desplegada.
+
+25. Organización del trabajo en GitHub
+Utilizarán el mismo repositorio.
+
+heavy-mach-peru/
+├── backend/       ← Tu responsabilidad
+├── frontend/      ← Tu compañero
+├── docs/         ← Ambos
+└── README.md
+Ramas propuestas para tu compañero:
+
+feature/frontend-setup
+feature/frontend-public
+feature/frontend-auth
+feature/frontend-catalog
+feature/frontend-client
+feature/frontend-admin
+feature/frontend-staff
+feature/frontend-integration
+feature/frontend-seo
+Ejemplo de comandos:
+
+git clone URL_DEL_REPOSITORIO
+
+cd heavy-mach-peru
+
+git switch develop
+
+git switch -c feature/frontend-setup
+
+Después de desarrollar una funcionalidad:
+
+git add frontend/
+
+git commit -m "feat(frontend): configurar estructura inicial"
+
+git push -u origin feature/frontend-setup
+
+Posteriormente deberá crear un Pull Request hacia develop.
+
+Conviene proteger main y evitar subir directamente modificaciones sin revisar. Los archivos .env.local, .next y node_modules deberán estar excluidos mediante .gitignore.
+
+26. Plan de trabajo del frontend
+Tomando como supuesto que cuentan con diez días disponibles, esta sería una distribución de actividades.
+
+Cronograma del desarrollador frontend
+
+Desarrollo visual y funcional
+Integración y entrega
+27. Pruebas del frontend
+Tu compañero deberá comprobar como mínimo los siguientes casos antes de la presentación.
+
+Checklist de pruebas funcionales
+0/27
+
+0% de pruebas marcadas
+Autenticación
+
+
+Registro correcto de un cliente
+
+
+Rechazo de credenciales incorrectas
+
+
+Inicio y cierre de sesión
+
+Roles
+
+
+Redirección correcta del administrador
+
+
+Redirección correcta del empleado
+
+
+Redirección correcta del cliente
+
+
+Cliente no puede ingresar a /admin
+
+
+Empleado no puede gestionar usuarios
+
+
+Visitante no puede acceder a rutas privadas
+
+Catálogo
+
+
+Búsqueda y filtros funcionan
+
+
+Detalle dinámico de maquinaria
+
+Cotizaciones
+
+
+Formulario valida fechas y campos
+
+
+Cliente puede enviar una solicitud
+
+
+Empleado puede responder solicitudes
+
+
+Cliente puede aceptar o rechazar
+
+Reservas
+
+
+Visualización de reservas propias
+
+
+Manejo de conflicto de disponibilidad
+
+Seguridad
+
+
+Cliente no puede consultar datos ajenos
+
+Maquinaria
+
+
+Registro y edición de equipos
+
+
+Carga y visualización de imágenes
+
+Usuarios
+
+
+Cambio de rol por administrador
+
+
+Bloqueo de cuentas
+
+Interfaz
+
+
+Diseño móvil y escritorio
+
+
+Estados de carga y mensajes de error
+
+SEO
+
+
+Metadatos y sitemap correctos
+
+Producción
+
+
+Compilación npm run build exitosa
+
+
+Integración Vercel con Render
+
+Se recomienda complementar estas pruebas manuales con pruebas automatizadas mediante Playwright o una herramienta equivalente.
+
+28. Despliegue del frontend
+La arquitectura final quedará de la siguiente forma:
+
+GitHub
+
+Repositorio compartido
+
+Vercel — Frontend
+
+Next.js y NextAuth
+Root Directory: frontend
+
+
+Render — Backend
+
+Node.js y Express
+Root Directory: backend
+
+
+MongoDB Atlas
+
+Base de datos centralizada
+La configuración propuesta para Vercel es:
+
+Parámetro
+
+Valor
+
+Framework
+
+Next.js
+
+Repositorio
+
+heavy-mach-peru
+
+Root Directory
+
+frontend
+
+Build Command
+
+npm run build
+
+Install Command
+
+npm ci
+
+Rama de producción
+
+main
+
+Variables de entorno
+
+Configuradas desde Vercel
+
+Antes de realizar el despliegue, tu compañero deberá comprobar que el frontend funciona correctamente utilizando la URL pública de tu backend.
+
+Recursos oficiales de referencia: Next.js, NextAuth.js v4, Tailwind CSS y Vercel.
+
+29. Relación del frontend con el sílabo
+Semana
+
+Tema
+
+Evidencia que deberá presentar
+
+9
+
+Introducción a Next.js
+
+Configuración del proyecto y CSR/SSR
+
+10
+
+Enrutamiento y páginas
+
+Rutas estáticas y dinámicas de maquinaria
+
+11
+
+Componentes y estilización
+
+React, Tailwind CSS y CSS Modules
+
+12
+
+APIs integradas
+
+Route Handlers de Next.js
+
+13
+
+Autenticación y seguridad
+
+NextAuth, cookies, sesiones y roles
+
+14
+
+Optimización y SEO
+
+Next Image, metadatos y sitemap
+
+15
+
+Conexión backend-frontend
+
+Consumo de la API REST de Express
+
+16
+
+Despliegue final
+
+Aplicación funcional en Vercel
+
+17
+
+Documentación
+
+Informe, capturas y demostración
+
+De esta manera, el trabajo de tu compañero tendrá una justificación académica directa con los temas desarrollados durante la segunda mitad del ciclo.
+
+30. Funcionalidades obligatorias y opcionales
+Dado que son solamente dos integrantes, no recomendaría implementar todas las vistas propuestas de forma simultánea.
+
+Control de avance del frontend
+0%
+
+Prioridad 1 — Obligatorio
+
+0/15
+
+Configuración Next.js y Tailwind
+
+
+Página de inicio y navegación
+
+
+Catálogo con filtros
+
+
+Detalle dinámico de maquinaria
+
+
+Login y registro
+
+
+Sesiones y protección de rutas
+
+
+Tres roles autenticados
+
+
+Panel del cliente
+
+
+Panel administrativo
+
+
+Panel operativo del empleado
+
+
+CRUD visual de maquinaria
+
+
+Gestión de categorías y usuarios
+
+
+Cotizaciones y reservas
+
+
+Consumo de API y despliegue
+
+
+SEO y diseño responsivo
+
+Prioridad 2 — Complementario
+
+0/6
+
+Gestión de mantenimiento
+
+
+Carga de imágenes en la nube
+
+
+Gráficos estadísticos
+
+
+Exportación de reportes CSV
+
+
+Historial de alquileres
+
+
+Auditoría de operaciones
+
+Prioridad 3 — Opcional
+
+0/7
+
+Calendario avanzado
+
+
+Comparador de maquinaria
+
+
+Favoritos y valoraciones
+
+
+Descarga de cotización PDF
+
+
+Notificaciones por correo
+
+
+Modo oscuro
+
+
+Configuración comercial avanzada
+
+31. Entregables de tu compañero
+Para considerar terminado el apartado frontend, tu compañero deberá entregarte:
+
+Código fuente organizado dentro de la carpeta frontend.
+
+Interfaces públicas funcionales.
+
+Paneles diferenciados para administrador, empleado y cliente.
+
+Autenticación mediante NextAuth.
+
+Menús y botones condicionados por permisos.
+
+Integración con todos los endpoints implementados.
+
+Formularios con validaciones.
+
+Diseño responsivo.
+
+Optimización y SEO.
+
+Archivo .env.example.
+
+README con instrucciones de instalación.
+
+Evidencias de pruebas funcionales.
+
+URL del proyecto desplegado en Vercel.
+
+Capturas de pantalla para el informe final.
+
+32. Resumen definitivo del frontend
+HeavyMach Perú
+Frontend · Especificación de desarrollo
+4
+Experiencias de usuario
+37
+Rutas propuestas
+35
+Componentes sugeridos
+46
+Endpoints potenciales
+37
+Requerimientos funcionales
+14
+Requerimientos no funcionales
+Stack tecnológico principal
+
+Next.js
+
+
+React
+
+
+TypeScript
+
+
+Tailwind CSS
+
+
+NextAuth
+
+
+Vercel
+
+Consideraciones antes de comenzar
+He definido la identidad visual, las rutas, los componentes, los nombres de campos, las dependencias, los estados y los endpoints como propuestas técnicas para el proyecto. Los diseños son bocetos conceptuales y los fragmentos de código son bases de implementación, no una aplicación completa compilada o probada.
+
+También he ampliado el alcance anterior para contemplar los permisos del empleado, la administración de usuarios y la auditoría. No es necesario completar todas esas ampliaciones para tener un proyecto funcional.
+
+Lo más importante ahora es que ambos acuerden el contrato de la API antes de programar. Tu compañero ya puede comenzar con la configuración de Next.js, el diseño visual, los layouts, los componentes y las páginas utilizando datos simulados.
+
+Mientras tanto, tú podrás desarrollar el backend de HeavyMach Perú, empezando por la conexión a MongoDB, los modelos, la autenticación JWT, los roles, los permisos y los endpoints que necesitará el frontend.

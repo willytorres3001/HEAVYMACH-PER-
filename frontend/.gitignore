@@ -1,0 +1,13 @@
+.next/
+.next-production/
+.next-playwright/
+.next-demo/
+next-env.d.ts
+tsconfig.demo.local.json
+node_modules/
+.env.local
+.env.*.local
+*.tsbuildinfo
+playwright-report/
+test-results/
+.demo/

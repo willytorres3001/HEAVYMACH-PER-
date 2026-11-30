@@ -1,0 +1,60 @@
+import { createServer } from "node:http"
+import { createHmac } from "node:crypto"
+import { expect, test } from "@playwright/test"
+
+test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express", async ({ page }) => {
+  const payload = { sub: "fixture-user", exp: Math.floor(Date.now() / 1000) + 180 }
+  const base = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url") + "." + Buffer.from(JSON.stringify(payload)).toString("base64url")
+  const token = base + "." + createHmac("sha256", "fixture-only").update(base).digest("base64url")
+  const user = { _id: "fixture-user", firstName: "Elena", lastName: "Prueba", email: "fixture@heavymach.test", role: "ADMIN", active: true }
+  const upstream = new Promise<ReturnType<typeof createServer>>((resolve, reject) => {
+    const server = createServer((req, res) => {
+      const reply = (status: number, data: unknown) => {
+        res.writeHead(status, { "Content-Type": "application/json", "X-Internal-Fixture": "hidden" })
+        res.end(JSON.stringify({ success: status < 400, message: status < 400 ? "Operación completada." : "Respuesta de prueba.", data }))
+      }
+      if (req.url === "/api/health") { reply(200, { ready: true }); return }
+      if (req.url === "/api/auth/login" && req.method === "POST") { reply(200, { accessToken: token, user }); return }
+      if (req.headers.authorization !== "Bearer " + token || !user.active) { reply(401, {}); return }
+      if (req.url === "/api/auth/me") { reply(200, user); return }
+      if (req.url === "/api/dashboard/stats") { reply(200, { indicators: [] }); return }
+      if (req.url === "/api/reports/financial") { reply(200, { indicators: [], accessToken: token }); return }
+      if (req.url === "/api/users/me" && req.method === "PATCH") { res.writeHead(204); res.end(); return }
+      if (req.url === "/api/reservations" && req.method === "POST") { reply(409, {}); return }
+      reply(404, {})
+    })
+    server.once("error", reject)
+    server.listen(Number(process.env.HEAVYMACH_FIXTURE_PORT || "3199"), "127.0.0.1", () => resolve(server))
+  })
+  const server = await upstream
+  try {
+    await page.goto("/login")
+    await expect(page.getByText(/Modo demostración/)).toHaveCount(0)
+    await page.getByLabel("Correo electrónico").fill(user.email)
+    await page.getByLabel("Contraseña", { exact: true }).fill("fixture-password")
+    await page.getByRole("button", { name: "Ingresar" }).click()
+    await expect(page).toHaveURL(/\/admin\/dashboard/)
+    const session = await (await page.request.get("/api/auth/session")).text()
+    expect(session).toContain(user.email)
+    expect(session).not.toContain(token)
+    expect(session).not.toContain("accessToken")
+
+    const report = await page.request.get("/api/backend/reports/financial")
+    expect(report.status()).toBe(200)
+    expect(await report.text()).not.toContain(token)
+    expect(report.headers()["x-internal-fixture"]).toBeUndefined()
+    const headers = { Origin: new URL(page.url()).origin }
+    const edit = await page.request.patch("/api/backend/users/me", { headers, data: { firstName: user.firstName, lastName: user.lastName, email: user.email, phone: "987654321" } })
+    expect(edit.status()).toBe(204)
+    expect(await edit.text()).toBe("")
+    expect((await page.request.post("/api/backend/reservations", { headers, data: { quoteId: "fixture-quote" } })).status()).toBe(409)
+
+    user.role = "STAFF"
+    expect((await page.request.get("/api/backend/reports/financial")).status()).toBe(403)
+    user.active = false
+    expect((await page.request.get("/api/backend/auth/me")).status()).toBe(401)
+  } finally {
+    await new Promise<void>((resolve, reject) => { server.close(error => error ? reject(error) : resolve()); server.closeAllConnections() })
+  }
+  expect((await page.request.get("/api/backend/health")).status()).toBe(503)
+})
