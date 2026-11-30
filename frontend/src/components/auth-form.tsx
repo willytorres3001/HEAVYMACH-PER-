@@ -4,18 +4,23 @@ import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { signIn, getSession, signOut } from "next-auth/react"
+import { signIn } from "next-auth/react"
 import { z } from "zod"
 import { loginSchema, signupSchema } from "@/lib/schemas"
-import { destination } from "@/lib/permissions"
 import { useClientReady } from "@/hooks/use-client-ready"
 import { ServiceError } from "@/lib/errors"
 import { api } from "@/services/client"
-import { Notice } from "./shared"
 
 const zodText = z.string()
 const zodBoolean = z.boolean()
 type Signup = z.infer<typeof signupSchema>
+const loginErrors: Record<string, string> = {
+  CredentialsSignin: "Correo o contraseña incorrectos.",
+  ACCOUNT_INACTIVE: "Tu cuenta está desactivada. Contacta con el administrador.",
+  INVALID_INPUT: "Revisa el correo electrónico y la contraseña.",
+  RATE_LIMIT: "Demasiados intentos. Vuelve a intentarlo en unos minutos.",
+  SERVICE_UNAVAILABLE: "El servicio de autenticación no está disponible. Intenta nuevamente.",
+}
 
 export function AuthForm({ signup, callback, google, oauthError }: {
   signup: boolean; callback?: string; google?: "enabled" | "demo" | "unconfigured" | "backend-pending"; oauthError?: string
@@ -70,18 +75,14 @@ export function AuthForm({ signup, callback, google, oauthError }: {
         }
         const result = await signIn("credentials", { email: values.email, password: values.password, redirect: false })
         if (!result?.ok || result.error) {
-          throw new Error(result?.error === "RATE_LIMIT" ? "Demasiados intentos. Vuelve a intentarlo en unos minutos." :
-            result?.error === "SERVICE_UNAVAILABLE" ? "El servicio de autenticación no está disponible." : "Correo o contraseña incorrectos, o cuenta inactiva.")
-        }
-        const session = await getSession()
-        if (!session?.user?.role) {
-          await signOut({ redirect: false })
-          throw new Error("No se pudo verificar la sesión. Intenta nuevamente.")
+          setFailure(loginErrors[result?.error ?? ""] || loginErrors.SERVICE_UNAVAILABLE)
+          return
         }
         setDone(true)
-        window.location.assign(destination(session.user.role, callback))
+        const params = new URLSearchParams({ signedIn: "1", ...refQuery })
+        window.location.replace("/login?" + params)
       } catch (error) {
-        setFailure((error as Error).message)
+        setFailure(signup ? (error as Error).message : loginErrors.SERVICE_UNAVAILABLE)
         if (error instanceof ServiceError && error.fields) {
           for (const [key, messages] of Object.entries(error.fields)) {
             if (key in values && messages[0]) setError(key as keyof Signup, { message: messages[0] })
@@ -104,7 +105,7 @@ export function AuthForm({ signup, callback, google, oauthError }: {
         <div><label className="field"><input type="checkbox" aria-invalid={!!errors.terms} {...register("terms")} />Acepto los términos y la política de privacidad.</label>{msg("terms")}
         <div className="actions text-sm"><Link href="/terminos">Leer términos</Link><Link href="/privacidad">Leer privacidad</Link></div></div>
       </>}
-      {(failure || oauthError) && <Notice error>{failure || oauthError}</Notice>}
+      <div aria-live="polite">{(failure || oauthError) && <div className="inline-error">{failure || oauthError}</div>}</div>
       <button className="button" disabled={!ready || isSubmitting || done || googleBusy}>{isSubmitting || done ? "Procesando…" : signup ? "Crear cuenta" : "Ingresar"}</button>
     </form>
     {!signup && google && <div className="stack mt-4">

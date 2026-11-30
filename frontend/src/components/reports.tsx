@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { privateData } from "@/services/private"
-import { publicData, queryString } from "@/services/server"
+import { requireUser } from "@/lib/auth"
+import { demo, publicData, queryString } from "@/services/server"
 import type { Category, Machine, Query, Role, Stats } from "@/types/domain"
 import { labels, money, validRange } from "@/lib/format"
 import { Notice, Status } from "./shared"
@@ -25,12 +26,13 @@ function Statistics({ data, dashboard = false }: { data: Stats; dashboard?: bool
 }
 export async function Dashboard({ role }: { role: Role }) {
   const permission = role === "ADMIN" ? "admin" : role === "STAFF" ? "operations" : "client"
-  const { data } = await privateData<Stats>(permission, "dashboard/stats")
+  await requireUser(permission)
+  const stats = demo ? await privateData<Stats>(permission, "dashboard/stats") : null
   const title = role === "ADMIN" ? "Panel administrativo" : role === "STAFF" ? "Resumen operativo" : "Resumen de mi cuenta"
   return <div className="stack"><h1>{title}</h1><div className="actions">
     {role === "CLIENT" ? <><Link href="/maquinaria" className="button">Elegir maquinaria</Link><Link href="/cliente/reservas" className="button secondary">Mis reservas</Link></> :
       <><Link href="/gestion/cotizaciones" className="button">Revisar cotizaciones</Link><Link href="/gestion/reservas" className="button secondary">Gestionar reservas</Link></>}
-  </div><Statistics data={data} dashboard /></div>
+  </div>{stats && <Statistics data={stats.data} dashboard />}</div>
 }
 export async function Reports({ financial, query }: { financial: boolean; query: Query }) {
   const path = financial ? "/admin/reportes" : "/gestion/reportes"

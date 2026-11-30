@@ -31,6 +31,7 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
   const method = request.method
   const access = endpoint(method, path, query)
   if (!access) return error(405, "Método o ruta fuera del contrato.")
+  const permission = !demo && path === "dashboard/stats" ? "operations" : access
   if (access === "public" && /^(machines|categories)(\/|$)/.test(path)) {
     query.delete("scope")
     query.delete("active")
@@ -41,9 +42,9 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
     if (request.headers.get("origin") !== allowedOrigin || request.headers.get("sec-fetch-site") === "cross-site") return error(403)
   }
   try {
-    const session = access === "public" ? null : await identity(request)
-    if (access !== "public" && !session) return error(401)
-    if (access !== "public" && !hasPermission(session?.user.role, access)) return error(403)
+    const session = permission === "public" ? null : await identity(request)
+    if (permission !== "public" && !session) return error(401)
+    if (permission !== "public" && !hasPermission(session?.user.role, permission)) return error(403)
     let body: unknown
     const type = request.headers.get("content-type") || ""
     if (mutable && request.body && (type || Number(request.headers.get("content-length")) > 0)) {

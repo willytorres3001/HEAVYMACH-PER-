@@ -14,12 +14,23 @@ export function hasPermission(role: Role | undefined, permission: Permission) {
   return !!role && (permissions[permission] as readonly Role[]).includes(role)
 }
 export const homeFor: Record<Role, string> = { ADMIN: "/admin/dashboard", STAFF: "/gestion/dashboard", CLIENT: "/cliente/dashboard" }
+export function sameOriginUrl(value: string, base: string) {
+  if (value.startsWith("//") || /[\\\s]/.test(value) || /[\x00-\x1f\x7f]/.test(value)) return null
+  try {
+    const url = new URL(value, base)
+    return url.origin === new URL(base).origin && !url.username && !url.password ? url : null
+  } catch { return null }
+}
+const protectedAreas: Record<string, Permission> = {
+  cliente: "client", admin: "admin", gestion: "operations", perfil: "profile",
+}
+export function protectedCallback(value: unknown) {
+  if (typeof value !== "string" || !/^\/(cliente|admin|gestion|perfil)(\/|\?|$)/.test(value)) return
+  const url = sameOriginUrl(value, "https://app.invalid")
+  if (url && Object.hasOwn(protectedAreas, url.pathname.split("/")[1])) return url.pathname + url.search
+}
 export function destination(role: Role, callback?: string) {
-  if (callback && /^\/(cliente|admin|gestion|perfil)(\/|\?|$)/.test(callback) && !/[\\\x00-\x1f]/.test(callback)) {
-    const url = new URL(callback, "https://app.invalid")
-    const area = url.pathname.split("/")[1]
-    const permission = { cliente: "client", admin: "admin", gestion: "operations", perfil: "profile" }[area] as Permission | undefined
-    if (permission && hasPermission(role, permission)) return url.pathname + url.search
-  }
+  const path = protectedCallback(callback)
+  if (path && hasPermission(role, protectedAreas[path.split(/[/?]/)[1]])) return path
   return homeFor[role]
 }

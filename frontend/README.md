@@ -28,6 +28,10 @@ En modo API, `/maquinaria` consulta el listado público del backend configurado 
 
 El catálogo consulta los filtros, las categorías y la paginación públicos de Render. La URL conserva los filtros, el orden y la página al recargar. Las tarjetas enlazan a `/maquinaria/[id]`, cuya ficha muestra los datos públicos y permite consultar disponibilidad por intervalo. El calendario mensual y la cotización en modo API quedan pendientes. El modo demo conserva sus propios controles.
 
+### Acceso por correo y contraseña
+
+Con `HEAVYMACH_MODE=api`, `API_URL=https://heavymach-backend.onrender.com/api` y `NEXTAUTH_SECRET` configurado localmente, abre [el login](http://localhost:3090/login) si usas el puerto 3090. Usa una cuenta de prueba autorizada en Render. NextAuth comprueba la sesión y el rol actual con Express. El [contrato de integración](../docs/integracion-frontend.md#acceso-por-correo-sesión-y-roles) describe los estados y las verificaciones.
+
 ### Acceso con Google
 
 En el frontend local que usa el puerto **3090**, la URI de retorno exacta es:

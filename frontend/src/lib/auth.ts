@@ -7,11 +7,20 @@ import CredentialsProvider from "next-auth/providers/credentials"
 import GoogleProvider from "next-auth/providers/google"
 import { getToken } from "next-auth/jwt"
 import { NextRequest } from "next/server"
-import { adapter, currentUser, demo, read } from "@/services/server"
-import { everyone, hasPermission, type Permission } from "@/lib/permissions"
+import { z } from "zod"
+import { adapter, authUserSchema, currentUser, demo, read } from "@/services/server"
+import { hasPermission, sameOriginUrl, type Permission } from "@/lib/permissions"
 import { ServiceError } from "@/lib/errors"
-import type { User } from "@/types/domain"
+import { loginSchema } from "@/lib/schemas"
 import { exchangeGoogleIdentity } from "@/services/google-auth"
+
+const invalidSession = new Error("INVALID_BACKEND_SESSION")
+const loginResponse = z.object({
+  user: authUserSchema,
+  accessToken: z.string().min(1),
+  tokenType: z.literal("Bearer"),
+  expiresIn: z.number().int().positive()
+})
 
 function expiration(token: string) {
   try {
@@ -41,26 +50,40 @@ export const googleStatus = demo ? "demo" :
 export const authOptions: NextAuthOptions = {
   pages: { signIn: "/login", error: "/login" },
   session: { strategy: "jwt", maxAge: 8 * 60 * 60 },
+  logger: {
+    error(code, metadata) {
+      if (metadata !== invalidSession) console.error("[next-auth]", code)
+    }
+  },
   providers: [CredentialsProvider({
     name: "HeavyMach",
     credentials: { email: { type: "email" }, password: { type: "password" } },
     async authorize(credentials) {
-      if (!credentials?.email || !credentials.password) return null
+      const input = loginSchema.safeParse(credentials)
+      if (!input.success) throw new Error("INVALID_INPUT")
       try {
-        const { data } = await read<{ user: User; accessToken?: string }>(await adapter("auth/login", "POST", undefined, { email: credentials.email.trim().toLowerCase(), password: credentials.password }))
-        const { user, accessToken } = data
+        const { data } = await read<unknown>(await adapter("auth/login", "POST", undefined, input.data))
+        const apiLogin = demo ? null : loginResponse.parse(data)
+        const user = apiLogin?.user ?? z.object({ user: authUserSchema }).parse(data).user
+        if (!user.active) throw new ServiceError(403)
+        const accessToken = apiLogin?.accessToken
         const backendExpiry = demo ? Math.floor(Date.now() / 1000) + 28800 : expiration(accessToken || "")
-        if (!user?.active || !everyone.includes(user.role) || backendExpiry <= Date.now() / 1000) return null
+        if (backendExpiry <= Date.now() / 1000) throw new ServiceError(503)
         return { id: user._id, email: user.email, name: user.firstName + " " + user.lastName, role: user.role, backendExpiry, ...(demo ? { demoId: user._id } : { accessToken }) }
       } catch (error) {
-        if (error instanceof ServiceError && (error.status >= 500 || error.status === 429)) throw new Error(error.status === 429 ? "RATE_LIMIT" : "SERVICE_UNAVAILABLE")
-        return null
+        const status = error instanceof ServiceError ? error.status : 503
+        if (status === 401) return null
+        const code = ({ 403: "ACCOUNT_INACTIVE", 422: "INVALID_INPUT", 429: "RATE_LIMIT" } as Record<number, string>)[status]
+        throw new Error(code || "SERVICE_UNAVAILABLE")
       }
     },
   }), ...(googleStatus === "enabled" && googleClientId && googleClientSecret ? [
     GoogleProvider({ clientId: googleClientId, clientSecret: googleClientSecret, checks: ["pkce", "state", "nonce"] })
   ] : [])],
   callbacks: {
+    async redirect({ url, baseUrl }) {
+      return sameOriginUrl(url, baseUrl)?.href ?? baseUrl
+    },
     async jwt({ token, user, account }) {
       if (account?.provider === "google") {
         const { user: backendUser, accessToken, backendExpiry } = await googleIdentity(account.id_token)
@@ -70,10 +93,12 @@ export const authOptions: NextAuthOptions = {
       return token
     },
     async session({ session, token }) {
-      const user = token.backendExpiry && token.backendExpiry > Date.now() / 1000
-        ? await currentUser(token.accessToken, token.demoId).catch(() => null)
-        : null
-      return user ? { expires: session.expires, user: { id: user._id, role: user.role, name: user.firstName + " " + user.lastName, email: user.email } } : { expires: session.expires }
+      if (!token.backendExpiry || token.backendExpiry <= Date.now() / 1000) throw invalidSession
+      const expires = new Date(Math.min(Date.parse(session.expires), token.backendExpiry * 1000)).toISOString()
+      const user = await currentUser(token.accessToken, token.demoId).catch(() => undefined)
+      if (user === undefined) return { expires, verification: "unavailable" }
+      if (!user || user._id !== token.sub) throw invalidSession
+      return { expires, user: { id: user._id, role: user.role, name: user.firstName + " " + user.lastName, email: user.email } }
     }
   }
 }
@@ -84,10 +109,10 @@ export const identity = cache(async (request?: NextRequest) => {
   const token = await getToken({ req: authRequest, secret: process.env.NEXTAUTH_SECRET })
   if (!token?.backendExpiry || token.backendExpiry <= Date.now() / 1000) return null
   const user = await currentUser(token.accessToken, token.demoId)
-  return user ? { user, accessToken: token.accessToken } : null
+  return user && user._id === token.sub ? { user, accessToken: token.accessToken } : null
 })
 export async function requireUser(permission: Permission) {
-  const session = await identity()
+  const session = await identity().catch(() => redirect("/login?error=SessionUnavailable"))
   if (!session) redirect("/login")
   if (!hasPermission(session.user.role, permission)) redirect("/403")
   return session

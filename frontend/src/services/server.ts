@@ -4,6 +4,7 @@ import { demoAdapter } from "@/mocks/adapter"
 import { ServiceError } from "@/lib/errors"
 import { endpoint } from "@/lib/endpoints"
 import { everyone } from "@/lib/permissions"
+import { z } from "zod"
 import type { ApiResponse, Query, User } from "@/types/domain"
 
 export const demo = process.env.HEAVYMACH_MODE === "demo" && process.env.NODE_ENV === "development"
@@ -43,13 +44,21 @@ export const publicData = cache(async <T>(path: string, search = "", revalidate 
   if (endpoint("GET", path, query) !== "public") throw new ServiceError(404)
   return read<T>(await adapter(path, "GET", query, undefined, undefined, undefined, revalidate))
 })
+export const authUserSchema = z.object({
+  _id: z.string().min(1), firstName: z.string(), lastName: z.string(), email: z.email(),
+  role: z.enum(everyone), active: z.boolean(), phone: z.string().optional(),
+  createdAt: z.string(), updatedAt: z.string(),
+})
 export async function currentUser(accessToken?: string, demoId?: string) {
   if (demo ? !demoId : !accessToken) return null
   try {
     const response = await adapter("auth/me", "GET", demoId ? new URLSearchParams({ id: demoId }) : undefined, undefined, accessToken)
-    if (response.status === 401 || response.status === 403 || response.status === 404) return null
+    if (response.status === 401 || (demo && [403, 404].includes(response.status))) return null
+    if (!response.ok) throw new ServiceError(503)
     const { data } = await read<User>(response)
-    return data?.active && everyone.includes(data.role) ? userView(data) : null
+    const user = authUserSchema.safeParse(data)
+    if (!user.success) throw new ServiceError(503)
+    return user.data.active ? userView(user.data) : null
   } catch (error) {
     if (error instanceof ServiceError) throw error
     throw new ServiceError(503)

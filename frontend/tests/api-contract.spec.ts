@@ -29,7 +29,10 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
   const payload = { sub: "fixture-user", exp: Math.floor(Date.now() / 1000) + 180 }
   const base = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url") + "." + Buffer.from(JSON.stringify(payload)).toString("base64url")
   const token = base + "." + createHmac("sha256", "fixture-only").update(base).digest("base64url")
-  const user = { _id: "fixture-user", firstName: "Elena", lastName: "Prueba", email: "fixture@heavymach.test", role: "ADMIN", active: true }
+  const user = { _id: "fixture-user", firstName: "Elena", lastName: "Prueba", email: "fixture@heavymach.test", role: "ADMIN", active: true,
+    createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }
+  let loginStatus = 200
+  let meStatus = 200
   const machineId = "6b0d5851d5752680f0c140d2"
   const machine = {
     _id: machineId, id: machineId, code: "TEST-01", name: "Excavadora del contrato",
@@ -106,9 +109,12 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
         return
       }
       if (req.url === "/api/health") { reply(200, { ready: true }); return }
-      if (req.url === "/api/auth/login" && req.method === "POST") { reply(200, { accessToken: token, user }); return }
+      if (req.url === "/api/auth/login" && req.method === "POST") {
+        reply(loginStatus, loginStatus === 200 ? { accessToken: token, tokenType: "Bearer", expiresIn: 180, user } : {})
+        return
+      }
       if (req.headers.authorization !== "Bearer " + token || !user.active) { reply(401, {}); return }
-      if (req.url === "/api/auth/me") { reply(200, user); return }
+      if (req.url === "/api/auth/me") { reply(meStatus, meStatus === 200 ? user : {}); return }
       if (req.url === "/api/dashboard/stats") { reply(200, { indicators: [] }); return }
       if (req.url === "/api/reports/financial") { reply(200, { indicators: [], accessToken: token }); return }
       if (req.url === "/api/users/me" && req.method === "PATCH") { res.writeHead(204); res.end(); return }
@@ -223,16 +229,37 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     await expect(page.getByText("No se pudo consultar el catálogo.")).toBeVisible()
     await expect(page.locator(".machine-card")).toHaveCount(0)
 
+    const login = async () => {
+      await page.getByLabel("Correo electrónico").fill(user.email)
+      await page.getByLabel("Contraseña", { exact: true }).fill("fixture-password")
+      await page.getByRole("button", { name: "Ingresar" }).click()
+    }
     await page.goto("/login")
     await expect(page.getByText(/Modo demostración/)).toHaveCount(0)
-    await page.getByLabel("Correo electrónico").fill(user.email)
-    await page.getByLabel("Contraseña", { exact: true }).fill("fixture-password")
-    await page.getByRole("button", { name: "Ingresar" }).click()
-    await expect(page).toHaveURL(/\/admin\/dashboard/)
+    for (const [status, message] of [
+      [401, "Correo o contraseña incorrectos."],
+      [403, "Tu cuenta está desactivada. Contacta con el administrador."],
+      [429, "Demasiados intentos. Vuelve a intentarlo en unos minutos."],
+      [503, "El servicio de autenticación no está disponible. Intenta nuevamente."],
+    ] as const) {
+      loginStatus = status
+      await login()
+      await expect(page.getByText(message, { exact: true })).toBeVisible()
+    }
+    loginStatus = 200
+    await page.goto("/login?callbackUrl=" + encodeURIComponent("//example.invalid/admin/dashboard"))
+    await login()
+    await expect(page).toHaveURL(/\/admin\/dashboard$/)
+    await page.reload()
+    await expect(page.getByRole("heading", { name: "Panel administrativo" })).toBeVisible()
     const session = await (await page.request.get("/api/auth/session")).text()
     expect(session).toContain(user.email)
     expect(session).not.toContain(token)
     expect(session).not.toContain("accessToken")
+    expect(JSON.parse(session).expires).toBe(new Date(payload.exp * 1000).toISOString())
+    const sessionCookie = (await page.context().cookies()).find(cookie => /next-auth\.session-token/.test(cookie.name))
+    expect(sessionCookie?.httpOnly).toBe(true)
+    expect(sessionCookie?.value.includes(token)).toBe(false)
 
     const report = await page.request.get("/api/backend/reports/financial")
     expect(report.status()).toBe(200)
@@ -244,10 +271,47 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     expect(await edit.text()).toBe("")
     expect((await page.request.post("/api/backend/reservations", { headers, data: { quoteId: "fixture-quote" } })).status()).toBe(409)
 
+    meStatus = 503
+    expect((await page.request.get("/api/backend/auth/me")).status()).toBe(503)
+    expect(await (await page.request.get("/api/auth/session")).json()).toMatchObject({ verification: "unavailable" })
+    await page.reload()
+    await expect(page.getByText(/No se pudo verificar la sesión/)).toBeVisible()
+    meStatus = 200
+    await page.goto("/admin/dashboard")
+    await expect(page.getByRole("heading", { name: "Panel administrativo" })).toBeVisible()
+
     user.role = "STAFF"
     expect((await page.request.get("/api/backend/reports/financial")).status()).toBe(403)
+    await page.goto("/admin/dashboard")
+    await expect(page).toHaveURL(/\/403$/)
+    await page.goto("/login")
+    await expect(page).toHaveURL(/\/gestion\/dashboard$/)
+    await page.getByRole("button", { name: "Cerrar sesión" }).click()
+    await expect(page).toHaveURL(/\/login$/)
+    await page.goBack()
+    await expect(page).toHaveURL(/\/login(?:\?|$)/)
+    expect((await page.request.get("/api/backend/auth/me")).status()).toBe(401)
+
+    await page.goto("/login?callbackUrl=" + encodeURIComponent("/gestion/dashboard?from=test"))
+    await login()
+    await expect(page).toHaveURL(/\/gestion\/dashboard\?from=test$/)
     user.active = false
     expect((await page.request.get("/api/backend/auth/me")).status()).toBe(401)
+    expect(await (await page.request.get("/api/auth/session")).json()).toEqual({})
+    expect((await page.context().cookies()).some(cookie => /next-auth\.session-token/.test(cookie.name))).toBe(false)
+    await page.goto("/gestion/dashboard")
+    await expect(page).toHaveURL(/\/login/)
+
+    user.active = true
+    user.role = "CLIENT"
+    await page.goto("/login?callbackUrl=" + encodeURIComponent("/admin/dashboard"))
+    await login()
+    await expect(page).toHaveURL(/\/cliente\/dashboard$/)
+    await expect(page.getByRole("heading", { name: "Resumen de mi cuenta" })).toBeVisible()
+    expect((await page.request.get("/api/backend/dashboard/stats")).status()).toBe(403)
+    expect((await page.request.post("/api/backend/reservations", { headers, data: {} })).status()).toBe(403)
+    await page.goto("/gestion/dashboard")
+    await expect(page).toHaveURL(/\/403$/)
   } finally {
     releaseStale()
     await new Promise<void>((resolve, reject) => { server.close(error => error ? reject(error) : resolve()); server.closeAllConnections() })

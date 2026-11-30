@@ -11,4 +11,9 @@ export const signupSchema = registerSchema.extend({
   confirmPassword: z.string(),
   terms: z.boolean().refine(Boolean, "Debes aceptar los términos."),
 }).refine(values => values.password === values.confirmPassword, { path: ["confirmPassword"], message: "Las contraseñas deben coincidir." })
-export const loginSchema = z.object({ email: z.email("Ingresa un correo válido."), password: z.string().min(1, "Ingresa tu contraseña.") })
+export const loginSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email("Ingresa un correo válido.")),
+  password: z.string().min(1, "Ingresa tu contraseña.").refine(
+    value => new TextEncoder().encode(value).length <= 72, "La contraseña no puede superar 72 bytes."
+  ),
+})

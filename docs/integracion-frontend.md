@@ -15,7 +15,7 @@ Las rutas se expresan respecto a `API_URL`, que ya incluye `/api`. Se espera JSO
 
 | Módulo | Operaciones y acuerdos pendientes |
 | --- | --- |
-| Salud y autenticación | `GET /health`, `POST /auth/register`, `POST /auth/login`, `GET /auth/me`. Login devuelve `{accessToken, user}` en `data`. Confirmar teléfono peruano, reglas de contraseña, vencimiento, mensajes y que registro fuerza CLIENT. |
+| Salud y autenticación | El inicio por contraseña y la sesión se describen abajo. Registro, reglas de alta y verificación de los datos de los paneles quedan para etapas posteriores. |
 | Perfil y usuarios | `PATCH /users/me` con nombres, apellidos, email y teléfono. `PATCH /users/me/password` con `currentPassword` y `newPassword`. Confirmar listados, alta STAFF, edición, `PATCH /users/:id/role` con `role`, y `PATCH /users/:id/status` con `active`. Entregar solo campos públicos del usuario. |
 | Maquinaria y categorías | El contrato público verificado se describe en las secciones siguientes. Pendiente confirmar CRUD de gestión, `scope=management` para incluir inactivos tras autorización, `machineCount` y reactivación mediante PUT de categorías. |
 | Cotizaciones | Confirmar creación, listados global y propio, consulta por ID, `respond` con `finalTotal`, `staffObservations`, `validUntil`, `decision` con `ACCEPTED` o `REJECTED`, y `cancel`. Express determina estimaciones e importes finales, vigencia y propietarios. |
@@ -27,6 +27,14 @@ Las rutas se expresan respecto a `API_URL`, que ya incluye `/api`. Se espera JSO
 | Configuración y contacto | `GET/PATCH /settings` espera `companyName`, `email`, `phone`, `address`. La vista informa si el servicio está indisponible. Contacto usa `CONTACT_EMAIL` como enlace real cuando se configura. |
 
 Las fechas de alquiler se envían en `YYYY-MM-DD`. El intervalo es `[inicio, devolución)`. Los precios de maquinaria se expresan en soles. Las vistas resuelven los nombres asociados usando los IDs disponibles. Cuando un usuario no tiene permiso para consultar el directorio, se muestra el identificador del cliente.
+
+## Acceso por correo, sesión y roles
+
+- `POST /auth/login` es público y recibe JSON con `email` y `password`. El correo se normaliza y la contraseña se conserva tal como se escribió, con un máximo de 72 bytes UTF-8. El 200 presenta `{ success, message, data: { accessToken, tokenType: "Bearer", expiresIn, user } }`. El servicio mapea 401 a credenciales incorrectas, 403 a cuenta desactivada, 422 a datos inválidos, 429 a límite de intentos y fallos de conexión o de servidor a indisponibilidad.
+- `GET /auth/me` requiere `Authorization: Bearer …`. El 200 devuelve el usuario vigente en `data`, con ID, nombre, correo, rol, estado activo y metadatos públicos. Las páginas privadas y el BFF confían en esta identidad para cada autorización. Un 401 bloquea la página o devuelve 401 en el BFF. Al consultar la sesión de NextAuth, una identidad inválida elimina la cookie. Una interrupción en Express bloquea temporalmente el acceso sin borrar la sesión y devuelve 503 en el BFF.
+- El JWT de Express se guarda en el contenido cifrado de la cookie HttpOnly de NextAuth. El navegador recibe una proyección pública de identidad y la expiración, o un estado de verificación temporal sin identidad. Se usa el `exp` del JWT para cortar el acceso y limitar la expiración visible. La configuración de referencia de Express usa una hora por defecto y `expiresIn` refleja su duración efectiva. Express valida la firma y revocación. Este flujo vuelve a pedir credenciales cuando el token vence.
+- ADMIN, STAFF y CLIENT llegan a `/admin/dashboard`, `/gestion/dashboard` y `/cliente/dashboard`. Un destino pedido se acepta únicamente si es una ruta interna protegida y corresponde a permisos del rol vigente. Los paneles abren en modo API con su estructura y navegación. Sus indicadores quedan para otra etapa.
+- Swagger de Render respondió y los sondeos sin cuentas devolvieron 422 en login sin campos y 401 en `/auth/me` sin Bearer. El formato de éxito, los errores de credenciales y la expiración se contrastaron con el código de `origin/develop`. Los accesos correctos de los tres roles, el cambio de rol, la baja, la recuperación tras 503 y el cierre se prueban con un servidor HTTP simulado. El usuario del proyecto verificó manualmente que el login funciona con cuentas reales en Render. La duración efectiva del JWT en Render sigue pendiente de verificación.
 
 ## Listado público de maquinaria
 
