@@ -6,6 +6,12 @@ API REST inicial para el sistema de gestión, cotización y alquiler de maquinar
 
 Node.js (20 o superior), Express 5, MongoDB con Mongoose, dotenv, CORS, Helmet, Morgan, express-rate-limit, Zod y Nodemon. Las pruebas usan el runner nativo de Node y Supertest.
 
+## Fases 7–9: cotizaciones, reservas y mantenimiento
+
+El backend implementa solicitudes/respuestas comerciales, decisión del cliente, conversión idempotente a reserva, flujo de alquiler, solicitudes de cancelación con historial y ciclo de mantenimiento. Consulte el contrato, modelo y diccionario en `../docs/`.
+
+Las mutaciones que compiten por disponibilidad usan transacciones MongoDB y un candado persistido por máquina. El despliegue requiere replica set o clúster compatible. La suite local no acredita concurrencia real contra Atlas; no ejecute seeds ni pruebas de negocio en una base compartida.
+
 ## Requisitos y configuración
 
 Instala Node.js 20 o superior y npm. Copia `.env.example` como `.env` en esta carpeta y completa `MONGODB_URI` con la cadena de conexión de tu clúster MongoDB Atlas. No compartas ni subas `.env`.

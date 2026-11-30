@@ -66,6 +66,46 @@ La baja de máquina devuelve 409 cuando existen reservas CONFIRMED/IN_PROGRESS o
 
 `GET /machines/:id/availability?startDate=2026-12-05&endDate=2026-12-08` requiere fechas comerciales válidas y un intervalo de al menos un día. Comprueba máquina/categoría activas, estado OPERATIONAL, reservas CONFIRMED/IN_PROGRESS y mantenimientos SCHEDULED/IN_PROGRESS. Solapamiento: `existingStart < requestedEnd && existingEnd > requestedStart`; rangos consecutivos no chocan. La respuesta incluye `available`, `rentalDays`, `dailyRate`, `estimatedRentalTotal`, `currency` y razón pública segura (`RESERVATION_CONFLICT`, `MAINTENANCE_CONFLICT`, `MACHINE_NOT_OPERATIONAL` o `null`). No revela datos de clientes. La consulta es informativa y no reserva el equipo; la exclusión transaccional de reservas corresponde a fases futuras.
 
+## Cotizaciones
+
+| Método | Ruta | Acceso | Función |
+|---|---|---|---|
+| POST | `/quotes` | CLIENT | Crear solicitud con precio y maquinaria guardados como foto histórica |
+| GET | `/quotes/me` | CLIENT | Listar cotizaciones propias |
+| GET | `/quotes` | ADMIN/STAFF | Listar y filtrar solicitudes |
+| GET | `/quotes/:id` | Propietario o ADMIN/STAFF | Consultar detalle |
+| PATCH | `/quotes/:id/respond` | ADMIN/STAFF | Cotizar tarifa operador/transporte y vigencia |
+| PATCH | `/quotes/:id/decision` | CLIENT propietario | Aceptar o rechazar |
+| PATCH | `/quotes/:id/cancel` | Propietario o ADMIN/STAFF | Cancelar PENDING/QUOTED |
+
+La tarifa diaria se copia al crear; importes se guardan en céntimos. El total comercial es días × (tarifa diaria + operador) + transporte. La vigencia vencida se trata como EXPIRED al consultar o decidir y se persiste al decidir; no depende de cron.
+
+## Reservas y alquileres
+
+| Método | Ruta | Acceso | Función |
+|---|---|---|---|
+| POST | `/reservations` | CLIENT propietario | Crear desde cotización aceptada (idempotente por quoteId) |
+| GET | `/reservations/me` | CLIENT | Listar propias |
+| GET | `/reservations` | ADMIN/STAFF | Listar y filtrar |
+| GET | `/reservations/:id` | Propietario o ADMIN/STAFF | Consultar detalle |
+| PATCH | `/reservations/:id/status` | ADMIN/STAFF | CONFIRMED, IN_PROGRESS, COMPLETED o CANCELLED |
+| POST | `/reservations/:id/cancellation-requests` | CLIENT propietario | Solicitar cancelación |
+| PATCH | `/reservations/:id/cancellation-request` | ADMIN/STAFF | Rechazar solicitud pendiente |
+
+Solo CONFIRMED puede iniciar dentro de fechas; completar recibe observaciones. Una reserva IN_PROGRESS ocupa físicamente la máquina hasta completar, aunque su fecha prevista haya pasado. El historial de solicitudes de cancelación se conserva.
+
+## Mantenimiento
+
+| Método | Ruta | Acceso | Función |
+|---|---|---|---|
+| POST | `/maintenance` | ADMIN/STAFF | Programar mantenimiento |
+| GET | `/maintenance` | ADMIN/STAFF | Listar/filtrar |
+| GET | `/maintenance/:id` | ADMIN/STAFF | Consultar detalle |
+| PATCH | `/maintenance/:id` | ADMIN/STAFF | Editar programación o datos permitidos |
+| PATCH | `/maintenance/:id/status` | ADMIN/STAFF | Iniciar, completar o cancelar |
+
+Completar exige `operationalStatus: OPERATIONAL|OUT_OF_SERVICE`. La disponibilidad usa intervalos semiabiertos y excluye reservas PENDING. Las confirmaciones, alquileres activos y mantenimientos comparten un candado transaccional por máquina; requiere MongoDB replica set.
+
 ## Errores y privacidad
 
 ObjectId inválido y datos de entrada inválidos: 422. Recurso invisible/inexistente: 404. Duplicados y conflictos de integridad: 409. Los serializadores excluyen contraseñas, hash, `passwordChangedAt`, `__v` y detalles internos no autorizados. No se implementa aún escritura real de AuditLog; las operaciones usan campos permitidos y actores explícitos para la fase de auditoría.

@@ -1,4 +1,4 @@
-﻿# Diccionario de datos
+# Diccionario de datos
 
 `createdAt` y `updatedAt` son automáticos salvo AuditLog, que solo tiene `createdAt`. Las referencias requieren validación en servicios.
 
@@ -112,3 +112,11 @@
 | version | Number | Sí | 0 | Contador incrementado dentro de transacción para serializar escrituras | — |
 
 La colección soporta los candados de último administrador activo y de categoría/máquina activa. No contiene datos personales.
+# Campos de las fases 7–9
+
+| Colección | Campos clave | Reglas |
+|---|---|---|
+| `quotes` | `code`, `userId`, `machineId`, `startDate`, `endDate`, `rentalDays`, `dailyRateCents`, `operatorRateCents`, `transportCostCents`, `estimatedTotalCents`, `finalTotalCents`, `validUntil`, `status` | Código único; fechas comerciales Lima; montos en céntimos PEN; `rentalDays` coherente con fechas. El precio diario es una foto histórica. |
+| `reservations` | `quoteId`, `userId`, `machineId`, `startDate`, `endDate`, `rentalDays`, `totalCents`, `status`, `cancellationRequests[]` | `quoteId` único; el total se copia de la cotización aceptada; historial de cancelaciones preservado. |
+| `maintenances` | `machineId`, `type`, `startDate`, `endDate`, `description`, `costCents`, `status`, `startedAt`, `completedAt` | Importes en céntimos; intervalos semiabiertos; estado operativo de la máquina se sincroniza en transacción al iniciar/cerrar. |
+| `integritylocks` | `_id`, `version` | `_id=machine:<ObjectId>` serializa mutaciones de capacidad por máquina; incremento dentro de transacción replica set. |

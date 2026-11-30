@@ -29,9 +29,10 @@ test('public machine DTO excludes internals and converts cents to soles', async 
 test('availability uses half-open Lima dates and reports generic reservation conflicts', async () => {
   let filter;
   const service = createMachinesService({
-    MachineModel: { findOne: async () => ({ _id: 'm1', categoryId: 'c1', operationalStatus: 'OPERATIONAL', dailyRateCents: 10000 }) },
+    MachineModel: { findById: async () => ({ _id: 'm1', active: true, categoryId: 'c1', operationalStatus: 'OPERATIONAL', dailyRateCents: 10000 }) },
     CategoryModel: { findOne: async () => ({ active: true }) },
-    ReservationModel: { exists: async (f) => (filter = f, true) }, MaintenanceModel: { exists: async () => false },
+    ReservationModel: { findOne: async (f) => { if (f.status === 'CONFIRMED') { filter = f; return {}; } return null; } },
+    MaintenanceModel: { findOne: async () => null },
   });
   const result = await service.availability('507f1f77bcf86cd799439011', { startDate: '2026-12-05', endDate: '2026-12-08' });
   assert.equal(result.available, false); assert.equal(result.reason, 'RESERVATION_CONFLICT'); assert.equal(result.rentalDays, 3); assert.equal(result.estimatedRentalTotal, 300); assert.equal(filter.startDate.$lt.toISOString(), '2026-12-08T05:00:00.000Z');

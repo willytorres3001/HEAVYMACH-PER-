@@ -6,9 +6,9 @@
 4. **Fase 4 — Usuarios, roles y permisos:** implementada localmente; perfil, cambio de contraseña, CRUD administrativo, controles del último ADMIN.
 5. **Fase 5 — Categorías:** implementada localmente; catálogo público/admin, slug, baja lógica, seed manual idempotente.
 6. **Fase 6 — Maquinaria y disponibilidad:** implementada localmente; catálogo/CRUD, DTO públicos/internos, disponibilidad informativa.
-7. **Fase 7 — Cotizaciones.**
-8. **Fase 8 — Reservas y alquileres.**
-9. **Fase 9 — Mantenimientos.**
+7. **Fase 7 — Cotizaciones:** implementada localmente; solicitudes, respuesta comercial, decisión del cliente, vigencia efectiva y foto de precio.
+8. **Fase 8 — Reservas y alquileres:** implementada localmente; conversión idempotente de cotización aceptada, flujo de estados, entrega/devolución y solicitud de cancelación con historial.
+9. **Fase 9 — Mantenimientos:** implementada localmente; programación, edición por estado, flujo de ejecución y sincronización transaccional del estado de máquina.
 10. **Fase 10 — Dashboard y estadísticas.**
 11. **Fase 11 — Archivos e imágenes.**
 12. **Fase 12 — Reportes.**
@@ -17,4 +17,4 @@
 15. **Fase 15 — Ampliación de pruebas.**
 16. **Fase 16 — Despliegue.**
 
-Las transacciones de integridad requieren replica set compatible; las pruebas locales usan mocks y no verifican concurrencia real contra Atlas. No se ejecutaron seeds ni operaciones de escritura de datos de negocio en Atlas. Cotizaciones, reservas, mantenimiento completo, dashboard, archivos, reportes, auditoría consultable, Swagger y despliegue siguen pendientes.
+Las transacciones de integridad requieren replica set compatible; las pruebas locales usan mocks y no verifican concurrencia real contra Atlas. No se ejecutaron seeds ni operaciones de escritura de datos de negocio en Atlas. Dashboard, archivos, reportes, auditoría consultable, Swagger y despliegue siguen pendientes.
