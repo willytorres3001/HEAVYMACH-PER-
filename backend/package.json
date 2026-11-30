@@ -12,6 +12,7 @@
     "seed:admin": "node src/scripts/seed-admin.js",
     "seed:categories": "node src/scripts/seed-categories.js",
     "seed:demo": "node src/scripts/seed-demo.js",
+    "seed:images": "node src/scripts/seed-demo-images.js",
     "verify:models": "node src/scripts/verify-models.js",
     "generate:postman": "node src/scripts/generate-postman.js"
   },

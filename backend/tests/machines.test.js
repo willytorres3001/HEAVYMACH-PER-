@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMachinesService } from '../src/services/machines.service.js';
-import { machineCreateSchema } from '../src/validators/resource.validator.js';
+import { machineCreateSchema, machineUpdateSchema } from '../src/validators/resource.validator.js';
 
 const machineInput = { code: 'HM-1', name: 'Excavadora', categoryId: '507f1f77bcf86cd799439011', brand: 'Acme', model: 'X', serialNumber: 'S1', year: 2025, hourMeter: 12, dailyRate: 1200.5, location: 'Lima', description: 'Equipo', images: [] };
 
@@ -17,6 +17,38 @@ test('machine creation converts soles to integer cents and derives actor and act
 
 test('machine input rejects internal money, actor fields, invalid images and bad technical values', () => {
   for (const input of [{ ...machineInput, dailyRateCents: 500 }, { ...machineInput, createdBy: 'x' }, { ...machineInput, images: ['javascript:alert(1)'] }, { ...machineInput, year: 1000 }]) assert.equal(machineCreateSchema.safeParse(input).success, false);
+});
+
+test('images-only machine update does not inject OPERATIONAL through the update schema', () => {
+  const parsed = machineUpdateSchema.parse({ images: ['https://res.cloudinary.com/demo/image/upload/roller.jpg'] });
+  assert.deepEqual(parsed, { images: ['https://res.cloudinary.com/demo/image/upload/roller.jpg'] });
+  assert.equal(machineUpdateSchema.parse({ operationalStatus: 'MAINTENANCE' }).operationalStatus, 'MAINTENANCE');
+});
+
+test('images can be updated while maintenance is in progress without changing operational status', async () => {
+  const id = '507f1f77bcf86cd799439011';
+  const parsed = machineUpdateSchema.parse({ images: ['https://res.cloudinary.com/demo/image/upload/roller.jpg'] });
+  let update;
+  let maintenanceChecks = 0;
+  const service = createMachinesService({
+    withTransaction: async (_locks, operation) => operation({ session: true }),
+    MachineModel: {
+      findByIdAndUpdate: async (_machineId, patch) => {
+        update = patch.$set;
+        return { _id: id, dailyRateCents: 85000, operationalStatus: 'MAINTENANCE', ...patch.$set };
+      },
+    },
+    MediaAssetModel: { find: () => ({ select() { return this; }, session: async () => [] }) },
+    MaintenanceModel: { exists: async () => { maintenanceChecks++; return true; } },
+  });
+
+  const result = await service.update(id, parsed, 'admin-id', { admin: true });
+  assert.equal(maintenanceChecks, 0);
+  assert.deepEqual(update.images, parsed.images);
+  assert.equal(update.operationalStatus, undefined);
+  assert.equal(update.dailyRate, undefined);
+  assert.equal(result.operationalStatus, 'MAINTENANCE');
+  assert.deepEqual(result.images, parsed.images);
 });
 
 test('public machine DTO excludes internals and converts cents to soles', async () => {

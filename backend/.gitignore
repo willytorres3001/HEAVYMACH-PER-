@@ -4,6 +4,7 @@ node_modules/
 !.env.example
 coverage/
 logs/
+demo-images/
 *.log
 .next/
 dist/
