@@ -3,9 +3,9 @@
 1. **Fase 1 — Configuración inicial y arquitectura base:** completada.
 2. **Fase 2 — Base de datos y modelos:** implementada localmente; siete modelos, utilidades, pruebas offline y documentación. Las restricciones efectivas de índices en Atlas y reglas transaccionales quedan para las fases de servicios.
 3. **Fase 3 — Autenticación:** implementada; registro de clientes, login, bcrypt, JWT, middlewares de autenticación/autorización, rate limiting y script manual de administrador. Refresh, revocación individual y CRUD de usuarios quedan fuera de alcance.
-4. **Fase 4 — Usuarios, roles y permisos.**
-5. **Fase 5 — Categorías.**
-6. **Fase 6 — Maquinaria y disponibilidad.**
+4. **Fase 4 — Usuarios, roles y permisos:** implementada localmente; perfil, cambio de contraseña, CRUD administrativo, controles del último ADMIN.
+5. **Fase 5 — Categorías:** implementada localmente; catálogo público/admin, slug, baja lógica, seed manual idempotente.
+6. **Fase 6 — Maquinaria y disponibilidad:** implementada localmente; catálogo/CRUD, DTO públicos/internos, disponibilidad informativa.
 7. **Fase 7 — Cotizaciones.**
 8. **Fase 8 — Reservas y alquileres.**
 9. **Fase 9 — Mantenimientos.**
@@ -17,4 +17,4 @@
 15. **Fase 15 — Ampliación de pruebas.**
 16. **Fase 16 — Despliegue.**
 
-Las fases 4 a 16 siguen pendientes. No se implementó CRUD administrativo ni módulos de negocio.
+Las transacciones de integridad requieren replica set compatible; las pruebas locales usan mocks y no verifican concurrencia real contra Atlas. No se ejecutaron seeds ni operaciones de escritura de datos de negocio en Atlas. Cotizaciones, reservas, mantenimiento completo, dashboard, archivos, reportes, auditoría consultable, Swagger y despliegue siguen pendientes.

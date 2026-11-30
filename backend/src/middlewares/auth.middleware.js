@@ -21,3 +21,7 @@ export function createAuthenticate({ UserModel = User, verifyToken = verifyAcces
 }
 
 export const authenticate = createAuthenticate();
+
+export function createOptionalAuthenticate(authenticator = authenticate) {
+  return (req, res, next) => req.get('authorization') ? authenticator(req, res, next) : next();
+}

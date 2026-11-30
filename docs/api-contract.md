@@ -1,76 +1,80 @@
-﻿# Contrato inicial de API
+# Contrato de API
 
-## Convenciones
+Todas las rutas usan el prefijo `/api`. Los cuerpos JSON usan camelCase. Éxito devuelve `{ success, message, data }`; listados agregan `pagination: { page, limit, total, totalPages }`. Los errores devuelven `{ success: false, message, errors? }`. `page` predeterminado es 1, `limit` 10 y el máximo 100. Los filtros se construyen con listas permitidas; los operadores MongoDB enviados por el cliente no se aceptan.
 
-- Rutas bajo `/api`, nombres ingleses, sustantivos plurales.
-- Éxito: `{ "success": true, "message": "Operación realizada correctamente", "data": {} }`.
-- Error: `{ "success": false, "message": "...", "errors": { "campo": ["detalle"] } }` cuando haya validaciones.
-- Paginación: `{ "page": 1, "limit": 20, "total": 0, "totalPages": 0 }` dentro de `pagination`.
-- Importes públicos PEN en soles; fechas comerciales `YYYY-MM-DD` en America/Lima; timestamps ISO 8601 UTC.
+Los montos se reciben y responden en soles PEN, y se almacenan en céntimos enteros. Fechas comerciales usan `YYYY-MM-DD`, America/Lima (UTC-05:00), con el fin del intervalo excluido. Respuestas habituales: 200, 201, 401, 403, 404, 409 y 422; errores inesperados usan 500.
 
-## Implementado
-
-| Método | Ruta | Descripción | Respuestas |
-|---|---|---|---|
-| GET | `/api/health` | Estado API y conexión MongoDB sin datos sensibles | 200 disponible, 503 desconectada |
-
-Los DTO de negocio y endpoints siguientes son planificados, no implementados.
-
-## DTO previstos
-
-- **User propio:** `_id`, `firstName`, `lastName`, `email`, `phone`, `role`, `active`, `companyName`, `documentType`, `documentNumber`, `createdAt`, `updatedAt`. No incluye password ni passwordChangedAt. GUEST no se persiste.
-- **Category:** `_id`, `name`, `slug`, `description`, `image`, `active`, `createdAt`, `updatedAt`.
-- **Machine catálogo:** `_id`, `code`, `name`, `categoryId`, `brand`, `model`, `year`, `powerHP`, `operatingWeight`, `dailyRate`, `location`, `description`, `images`, `operationalStatus`, `featured`. DTO administrativo añade `serialNumber`, `hourMeter`, `active`, `createdBy`, `updatedBy`, `createdAt`, `updatedAt`. Catálogo público no muestra serie ni horómetro. `dailyRate` va en soles, nunca `dailyRateCents`.
-- **Quote:** `_id`, `code`, `userId`, `machineId`, `startDate`, `endDate`, `rentalDays`, `projectLocation`, `workType`, `dailyHours`, `estimatedTotal`, `finalTotal`, `currency`, `status`, `validUntil`.
-- **Reservation:** `_id`, `code`, `quoteId`, `userId`, `machineId`, `startDate`, `endDate`, `rentalDays`, `total`, `currency`, `status`.
-- **Maintenance:** `_id`, `code`, `machineId`, `type`, `startDate`, `endDate`, `description`, `cost`, `currency`, `status`.
-
-### Ejemplos
-
-```json
-{"_id":"...","name":"Excavadoras","slug":"excavadoras","description":"Equipos hidráulicos","active":true}
-```
-
-```json
-{"_id":"...","code":"HM-001","name":"Excavadora hidráulica","categoryId":"...","brand":"Marca","model":"X1","year":2025,"powerHP":180,"operatingWeight":20.5,"dailyRate":1200,"currency":"PEN","location":"Lima","description":"Movimiento de tierras","images":[],"operationalStatus":"OPERATIONAL","featured":true}
-```
-
-```json
-{"_id":"...","code":"COT-2026-001","startDate":"2026-12-05","endDate":"2026-12-08","rentalDays":3,"estimatedTotal":3600,"finalTotal":3600,"currency":"PEN","status":"QUOTED"}
-```
-
-```json
-{"_id":"...","code":"RES-2026-001","startDate":"2026-12-05","endDate":"2026-12-08","rentalDays":3,"total":3600,"currency":"PEN","status":"CONFIRMED"}
-```
-
-```json
-{"_id":"...","code":"MAN-2026-001","type":"PREVENTIVE","startDate":"2026-12-05","endDate":"2026-12-06","description":"Servicio programado","cost":450,"currency":"PEN","status":"SCHEDULED"}
-```
-
-## Estados
-
-| Estados | Etiquetas en español |
-|---|---|
-| OPERATIONAL / MAINTENANCE / OUT_OF_SERVICE | Operativa / En mantenimiento / Fuera de servicio |
-| PENDING / QUOTED / ACCEPTED / REJECTED / CANCELLED / EXPIRED | Pendiente / Cotizada / Aceptada / Rechazada / Cancelada / Vencida |
-| PENDING / CONFIRMED / IN_PROGRESS / COMPLETED / CANCELLED | Pendiente / Confirmada / En curso / Completada / Cancelada |
-| PREVENTIVE / CORRECTIVE | Preventivo / Correctivo |
-| SCHEDULED / IN_PROGRESS / COMPLETED / CANCELLED | Programado / En curso / Completado / Cancelado |
-
-ADMIN administra usuarios, roles y recursos, reportes, auditoría y configuración. STAFF gestiona maquinaria, cotizaciones, reservas y mantenimiento, consulta categorías y reportes operativos. CLIENT gestiona perfil, cotizaciones y reservas propias. Visitantes consultan catálogo. El CRUD administrativo y los módulos de negocio siguen pendientes.
-
-## Autenticación (implementada)
+## Autenticación
 
 | Método | Ruta | Acceso | Resultado |
 |---|---|---|---|
-| POST | `/api/auth/register` | Público | 201, crea CLIENT activo; no entrega token |
-| POST | `/api/auth/login` | Público | 200, devuelve access token y usuario seguro |
-| GET | `/api/auth/me` | Bearer JWT | 200, usuario autenticado actual |
+| POST | `/auth/register` | Público | Registra CLIENT activo |
+| POST | `/auth/login` | Público | Devuelve Bearer JWT |
+| GET | `/auth/me` | Autenticado | Identidad segura actual |
 
-Registro acepta `firstName`, `lastName`, `email`, `password` y opcionalmente `phone`, `companyName`, `documentType`, `documentNumber`. Rechaza propiedades adicionales (incluidos `role` y `active`), normaliza email y requiere password de 8 a 72 bytes UTF-8. El rol asignado siempre es CLIENT.
+Los roles de solicitudes protegidas se consultan en MongoDB. Token inválido/inactivo: 401; rol insuficiente: 403.
 
-Login recibe email y password. En éxito: `data: { "accessToken": "<JWT>", "tokenType": "Bearer", "expiresIn": 3600, "user": { "_id": "...", "firstName": "Luis", "lastName": "Garcia", "email": "cliente@example.com", "role": "CLIENT", "active": true } }`. `expiresIn` depende de `JWT_EXPIRES_IN`; 3600 ejemplifica `1h`. Credenciales incorrectas comparten HTTP 401 y mensaje. Cuenta inactiva responde 403.
+## Usuarios
 
-`/me` requiere `Authorization: Bearer <accessToken>` y no acepta ID del cliente. Token ausente/inválido/expirado o usuario inactivo: 401. Rol insuficiente en rutas futuras: 403. Registro duplicado: 409 (revela existencia; decisión aceptada para el prototipo). Rate limit excedido: 429. Errores Zod: 422 con `errors` como mapa de campo a mensajes.
+| Método | Ruta | Acceso | Función |
+|---|---|---|---|
+| PATCH | `/users/me` | ADMIN, STAFF, CLIENT | Edita firstName, lastName, phone, companyName, documentType, documentNumber |
+| PATCH | `/users/me/password` | ADMIN, STAFF, CLIENT | Verifica currentPassword y cambia a newPassword |
+| GET | `/users` | ADMIN | Listado paginado |
+| POST | `/users` | ADMIN | Alta ADMIN, STAFF o CLIENT; 201 |
+| GET | `/users/:id` | ADMIN | Detalle administrativo |
+| PATCH | `/users/:id` | ADMIN | Actualiza datos de perfil (sin email/rol/estado/contraseña) |
+| PATCH | `/users/:id/role` | ADMIN | Cambia `{ "role": "STAFF" }` |
+| PATCH | `/users/:id/status` | ADMIN | Cambia `{ "active": false }` |
 
-El backend firma HS256 con `iss`, `aud`, `sub`, `iat` y `exp`; `JWT_SECRET` es independiente de `NEXTAUTH_SECRET`. NextAuth debe conservar `data.accessToken` del lado servidor; no usar localStorage como estrategia recomendada. Al expirar, limpiar sesión y solicitar login; no existe refresh ni revocación individual.
+Listado admite `search`, `role`, `active`, `page`, `limit`, `sortBy` (createdAt, firstName, lastName, email, role) y `sortOrder` (asc/desc). La búsqueda solo recorre nombre, apellido y correo. El email no se edita en estos endpoints. El perfil propio rechaza propiedades adicionales, roles y estado. Las contraseñas siguen las reglas de bcrypt (8 caracteres, máximo 72 bytes UTF-8), verifican la contraseña actual, no permiten reutilizarla y actualizan `passwordChangedAt`; el frontend debe solicitar inicio de sesión nuevamente.
+
+Se rechaza la autodesactivación/cambio de rol propio y se conserva al menos un administrador activo. Las escrituras de rol/estado toman un candado de documento dentro de una transacción MongoDB compartida por todas las instancias.
+
+## Categorías
+
+| Método | Ruta | Acceso | Función |
+|---|---|---|---|
+| GET | `/categories` | Público; token opcional | Categorías activas; ADMIN autenticado puede filtrar también inactivas |
+| GET | `/categories/:id` | Público; token opcional | Activa públicamente; ADMIN puede consultar inactivas |
+| POST | `/categories` | ADMIN | Crea categoría, 201 |
+| PUT | `/categories/:id` | ADMIN | Actualiza nombre, descripción, imagen o estado |
+| DELETE | `/categories/:id` | ADMIN | Baja lógica (`active=false`) |
+
+El listado acepta `search`, `page`, `limit`, `sortBy` (name, slug, createdAt) y `sortOrder`; solo ADMIN puede filtrar `active`. Los slugs se generan del nombre, se normalizan sin acentos y se regeneran si cambia el nombre. Una colisión devuelve 409. No se puede desactivar una categoría con máquinas activas; una transacción serializa esa comprobación con altas/reactivaciones de máquinas. La reactivación administrativa usa `PUT /categories/:id` con `{ "active": true }`.
+
+## Maquinaria
+
+| Método | Ruta | Acceso | Función |
+|---|---|---|---|
+| GET | `/machines` | Público; token opcional | Catálogo activo; ADMIN/STAFF autenticados reciben datos internos |
+| GET | `/machines/:id` | Público; token opcional | Detalle visible; ADMIN/STAFF reciben DTO interno |
+| GET | `/machines/:id/availability` | Público | Consulta intervalo y estimación |
+| POST | `/machines` | ADMIN, STAFF | Crea máquina; 201 |
+| PUT | `/machines/:id` | ADMIN, STAFF | Actualiza ficha |
+| DELETE | `/machines/:id` | ADMIN | Baja lógica, sujeta a conflictos |
+
+Listados admiten `search`, `categoryId`, `brand`, `location`, `operationalStatus`, `minPrice`, `maxPrice`, `featured`, `page`, `limit`, `sortBy` (dailyRate, name, year, brand, createdAt) y `sortOrder`. Solo la autenticación real de ADMIN/STAFF habilita registros inactivos e información interna; `active=false` en una solicitud pública no cambia el alcance. El catálogo público requiere categoría activa.
+
+Creación recibe `code`, `name`, `categoryId`, `brand`, `model`, `serialNumber`, `year`, `hourMeter`, `dailyRate`, `location`, `description`, y opcionalmente `powerHP`, `operatingWeight`, `images`, `operationalStatus`, `featured`. Categoría debe estar activa; code y serialNumber son únicos. El actor se asigna desde JWT. `active` siempre inicia true. STAFF no puede controlar `featured` ni desactivar una máquina. Imágenes aceptan rutas locales o URL HTTPS; el servidor nunca las descarga. El DTO público convierte `dailyRateCents` a `dailyRate` y omite serialNumber, hourMeter, active y campos de actor.
+
+El detalle conserva `categoryId` y añade un resumen seguro `{ _id, name, slug }` de categoría.
+
+La baja de máquina devuelve 409 cuando existen reservas CONFIRMED/IN_PROGRESS o mantenimientos SCHEDULED/IN_PROGRESS. La reactivación administrativa se hace mediante `PUT /machines/:id` con `{ "active": true }`; no está permitida a STAFF.
+
+### Disponibilidad
+
+`GET /machines/:id/availability?startDate=2026-12-05&endDate=2026-12-08` requiere fechas comerciales válidas y un intervalo de al menos un día. Comprueba máquina/categoría activas, estado OPERATIONAL, reservas CONFIRMED/IN_PROGRESS y mantenimientos SCHEDULED/IN_PROGRESS. Solapamiento: `existingStart < requestedEnd && existingEnd > requestedStart`; rangos consecutivos no chocan. La respuesta incluye `available`, `rentalDays`, `dailyRate`, `estimatedRentalTotal`, `currency` y razón pública segura (`RESERVATION_CONFLICT`, `MAINTENANCE_CONFLICT`, `MACHINE_NOT_OPERATIONAL` o `null`). No revela datos de clientes. La consulta es informativa y no reserva el equipo; la exclusión transaccional de reservas corresponde a fases futuras.
+
+## Errores y privacidad
+
+ObjectId inválido y datos de entrada inválidos: 422. Recurso invisible/inexistente: 404. Duplicados y conflictos de integridad: 409. Los serializadores excluyen contraseñas, hash, `passwordChangedAt`, `__v` y detalles internos no autorizados. No se implementa aún escritura real de AuditLog; las operaciones usan campos permitidos y actores explícitos para la fase de auditoría.
+
+## Scripts y pruebas
+
+- `npm.cmd test`: pruebas offline con repositorios simulados; no conecta Atlas.
+- `npm.cmd run verify:models`: inspecciona modelos e índices declarados localmente.
+- `npm.cmd run seed:categories`: inserta categorías iniciales faltantes por slug; omite las existentes y no las modifica/reactiva. Requiere `MONGODB_URI`; ejecutar solo manualmente tras confirmar el entorno.
+- `npm.cmd run seed:admin`: crea el primer ADMIN si el correo no existe; manual.
+
+El candado de integridad usa transacciones y requiere un replica set o clúster compatible con transacciones, como Atlas. Los tests mock no demuestran concurrencia real. La unicidad efectiva de índices y configuración de transacciones deben verificarse en el entorno de despliegue. No se ha ejecutado ningún seed en esta fase.

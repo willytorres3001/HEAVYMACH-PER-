@@ -8,7 +8,7 @@
 |---|---|---:|---|---|---|
 | firstName / lastName | String | Sí | — | trim; 2–80 / 2–100 | — |
 | email | String | Sí | — | trim, lowercase, formato; único | — |
-| password | String | Sí | — | select:false; hash futuro | — |
+| password | String | Sí | — | select:false; hash bcrypt generado por servicios de autenticación/usuarios | — |
 | phone | String | No | — | formato telefónico | — |
 | role / active | String / Boolean | Sí/No | CLIENT / true | ADMIN, STAFF, CLIENT; baja lógica | — |
 | companyName | String | No | — | máximo 160 | — |
@@ -103,3 +103,12 @@
 | changes / metadata | Object | No | — | filtra claves sensibles; metadata máx. 5000 caracteres | — |
 | ipAddress / userAgent | String | No | — | máximos 64 / 500 | — |
 | createdAt | Date | No | ahora | timestamp | — |
+
+## IntegrityLock — integrity_locks
+
+| Campo | Tipo | Obligatorio | Default | Validación / significado | Ref |
+|---|---|---:|---|---|---|
+| _id | String | Sí | — | Nombre estable de la regla concurrente | — |
+| version | Number | Sí | 0 | Contador incrementado dentro de transacción para serializar escrituras | — |
+
+La colección soporta los candados de último administrador activo y de categoría/máquina activa. No contiene datos personales.

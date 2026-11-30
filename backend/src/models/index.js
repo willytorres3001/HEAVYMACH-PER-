@@ -5,3 +5,4 @@ export { default as Quote } from './Quote.js';
 export { default as Reservation } from './Reservation.js';
 export { default as Maintenance } from './Maintenance.js';
 export { default as AuditLog } from './AuditLog.js';
+export { default as IntegrityLock } from './IntegrityLock.js';

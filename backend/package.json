@@ -8,7 +8,9 @@
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "test": "node --test",
-    "seed:admin": "node src/scripts/seed-admin.js"
+    "seed:admin": "node src/scripts/seed-admin.js",
+    "seed:categories": "node src/scripts/seed-categories.js",
+    "verify:models": "node src/scripts/verify-models.js"
   },
   "engines": {
     "node": ">=20"

@@ -1,0 +1,20 @@
+import { z } from 'zod';
+
+const phone = z.string().trim().regex(/^\+?[0-9 ()-]{7,20}$/).optional();
+const profileFields = { firstName: z.string().trim().min(2).max(80).optional(), lastName: z.string().trim().min(2).max(100).optional(), email: z.string().trim().toLowerCase().email().optional(), phone, companyName: z.string().trim().max(160).optional(), documentType: z.enum(['DNI', 'RUC', 'CE']).optional(), documentNumber: z.string().trim().max(20).optional() };
+const editableProfileFields = Object.fromEntries(Object.entries(profileFields).filter(([key]) => key !== 'email'));
+export const profileSchema = z.object(editableProfileFields).strict().refine((x) => Object.keys(x).length > 0, 'Debe enviar al menos un campo.');
+const newPasswordSchema = z.string().min(8).refine((x) => [...x].length >= 8).refine((x) => Buffer.byteLength(x, 'utf8') <= 72).refine((x) => !/^\$2[aby]\$\d\d\$/.test(x), 'No se acepta un hash como contraseña.');
+export const passwordChangeSchema = z.object({ currentPassword: z.string().min(1), newPassword: newPasswordSchema }).strict();
+export const adminUserCreateSchema = z.object({ firstName: profileFields.firstName.unwrap(), lastName: profileFields.lastName.unwrap(), email: profileFields.email.unwrap(), phone, companyName: profileFields.companyName, documentType: profileFields.documentType, documentNumber: profileFields.documentNumber, password: newPasswordSchema, role: z.enum(['ADMIN', 'STAFF', 'CLIENT']).default('CLIENT') }).strict();
+export const adminUserUpdateSchema = z.object(editableProfileFields).strict().refine((x) => Object.keys(x).length > 0, 'Debe enviar al menos un campo.');
+export const roleSchema = z.object({ role: z.enum(['ADMIN', 'STAFF', 'CLIENT']) }).strict();
+export const statusSchema = z.object({ active: z.boolean() }).strict();
+const safeImage = z.string().trim().max(2048).refine((x) => x.startsWith('/') && !x.startsWith('//') || /^https:\/\//i.test(x), 'La imagen debe ser una ruta local o URL HTTPS.');
+export const categoryCreateSchema = z.object({ name: z.string().trim().min(2).max(100), description: z.string().trim().min(1).max(1000), image: safeImage.optional() }).strict();
+export const categoryUpdateSchema = z.object({ name: z.string().trim().min(2).max(100).optional(), description: z.string().trim().min(1).max(1000).optional(), image: safeImage.optional(), active: z.boolean().optional() }).strict().refine((x) => Object.keys(x).length > 0, 'Debe enviar al menos un campo.');
+const nonnegative = z.number().finite().min(0);
+const machineFields = { code: z.string().trim().min(1).max(40), name: z.string().trim().min(1).max(160), categoryId: z.string().regex(/^[a-f\d]{24}$/i), brand: z.string().trim().min(1).max(80), model: z.string().trim().min(1).max(100), serialNumber: z.string().trim().min(1).max(100), year: z.number().int().min(1900).max(new Date().getFullYear() + 1), powerHP: nonnegative.optional(), operatingWeight: nonnegative.optional(), hourMeter: nonnegative, dailyRate: z.number().finite().positive().max(Number.MAX_SAFE_INTEGER / 100), location: z.string().trim().min(1).max(160), description: z.string().trim().min(1).max(3000), images: z.array(safeImage).max(12).default([]), operationalStatus: z.enum(['OPERATIONAL', 'MAINTENANCE', 'OUT_OF_SERVICE']).default('OPERATIONAL'), featured: z.boolean().optional() };
+export const machineCreateSchema = z.object(machineFields).strict();
+export const machineUpdateSchema = z.object({ ...Object.fromEntries(Object.entries(machineFields).map(([k, v]) => [k, v.optional()])), active: z.boolean().optional() }).strict().refine((x) => Object.keys(x).length > 0, 'Debe enviar al menos un campo.');
+export const availabilitySchema = z.object({ startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict();

@@ -55,6 +55,16 @@ Pega el resultado solo en el `backend/.env` local. No se imprime por la aplicaci
 - `POST /api/auth/login`: verifica bcrypt y devuelve `data.accessToken` y `data.user`.
 - `GET /api/auth/me`: perfil asociado al bearer token actual.
 
+Las fases 4–6 agregan administración de usuarios, categorías, maquinaria y consulta de disponibilidad. El contrato con detalle de métodos, filtros, roles, DTOs, errores y límites está en [`docs/api-contract.md`](../docs/api-contract.md).
+
+Resumen de permisos:
+
+- ADMIN gestiona usuarios, categorías y maquinaria; STAFF crea/actualiza maquinaria; CLIENT solo actualiza su perfil/contraseña.
+- Categorías y máquinas activas se consultan públicamente. Un token válido ADMIN/STAFF habilita DTOs internos de maquinaria; ADMIN puede ver categorías inactivas.
+- La disponibilidad es una consulta sin reserva ni garantía de exclusión futura.
+
+Scripts locales: `npm.cmd run verify:models` inspecciona modelos; `npm.cmd run seed:categories` agrega categorías sugeridas faltantes por slug. El seed necesita conexión configurada y no se ejecuta automáticamente; verifica cuidadosamente el entorno antes de usarlo.
+
 El access token se firma con HS256 y se vuelve a validar contra la cuenta actual en cada ruta protegida. Desactivar una cuenta bloquea su token inmediatamente; cambiar contraseña invalida tokens previos según su claim `iat`. No hay refresh token ni revocación individual: cerrar sesión en NextAuth elimina la sesión del cliente, pero una copia del JWT puede vivir hasta que expire.
 
 El frontend NextAuth debe intercambiar credenciales con el backend y conservar `accessToken` en su sesión del lado servidor. No se recomienda `localStorage` ni exponer el token a componentes cliente. `NEXTAUTH_SECRET` y `JWT_SECRET` son independientes.
@@ -65,7 +75,7 @@ Pruebas locales: `npm.cmd test`. Crear un administrador manualmente: establece `
 
 ## Arquitectura
 
-El backend es un monolito modular con capas de rutas, controladores, servicios, modelos, validadores, configuración, middleware y utilidades. `app.js` configura Express sin abrir conexiones; `server.js` valida el entorno, conecta MongoDB y administra el ciclo de vida HTTP.
+El backend es un monolito modular con capas de rutas, controladores, servicios, modelos, validadores, configuración, middleware y utilidades. `app.js` configura Express sin abrir conexiones; `server.js` valida el entorno, conecta MongoDB y administra el ciclo de vida HTTP. El modelo `IntegrityLock` y transacciones serializan el último ADMIN activo y los cambios de categoría/maquinaria activa; se requiere MongoDB replica set o clúster compatible con transacciones.
 
 ## Roles previstos
 
@@ -73,4 +83,4 @@ ADMIN, STAFF y CLIENT son roles autenticados. El registro público solo crea CLI
 
 ## Estado actual
 
-Fases 1 y 2: configuración, modelos, utilidades, documentación y pruebas base. Fase 3: autenticación, JWT y protección de rutas implementados. El CRUD de usuarios y los módulos de negocio permanecen pendientes.
+Fases 1–6: configuración, modelos, autenticación JWT, gestión de usuarios, categorías, maquinaria y consulta de disponibilidad implementados localmente. La auditoría real, cotizaciones, reservas, mantenimiento completo y fases posteriores siguen pendientes. Las pruebas automatizadas usan mocks; no verifican concurrencia real ni requieren Atlas.
