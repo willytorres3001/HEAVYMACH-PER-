@@ -1,14 +1,33 @@
 import Link from "next/link"
 import type { Metadata } from "next"
 import type { Category, Machine, Query } from "@/types/domain"
-import { publicData, queryString } from "@/services/server"
+import { demo, publicData, queryString } from "@/services/server"
+import { listPublicMachines } from "@/services/machine-list"
 import { Banner } from "@/components/public-layout"
 import { MachineCard } from "@/components/machine-card"
 import { Notice, Pages } from "@/components/shared"
 import { validRange } from "@/lib/format"
 
-export const metadata: Metadata = { title: "Catálogo de maquinaria", description: "Filtra maquinaria por categoría, marca, tarifa y disponibilidad para tu proyecto." }
+export const metadata: Metadata = { title: "Catálogo de maquinaria", description: "Consulta el catálogo de maquinaria y sus tarifas diarias referenciales." }
+async function ApiCatalog() {
+  const list = await listPublicMachines().catch(() => null)
+  return <><Banner title="Catálogo de maquinaria">Explora los equipos y sus tarifas diarias referenciales.</Banner>
+    <div className="wrap section">
+      {!list ? <Notice error>No se pudo consultar el catálogo. Intenta nuevamente.</Notice> :
+        list.items.length === 0 ? <Notice>Todavía no hay maquinaria publicada.</Notice> :
+          <>
+            <div className="catalog-meta" role="status">{list.items.length < list.total
+              ? `${list.items.length} de ${list.total} equipos`
+              : `${list.items.length} equipos encontrados`}</div>
+            <div className="cards">{list.items.map(item => <MachineCard key={item._id} item={item} linkToDetails={false} />)}</div>
+          </>}
+    </div>
+  </>
+}
+
 export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
+  if (!demo) return <ApiCatalog />
+
   const query = await searchParams
   const value = (key: string) => typeof query[key] === "string" ? query[key] as string : ""
   const start = value("startDate"), end = value("endDate")

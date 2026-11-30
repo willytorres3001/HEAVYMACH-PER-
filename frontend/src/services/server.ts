@@ -38,10 +38,10 @@ export async function read<T>(response: Response): Promise<ApiResponse<T>> {
   if (!value || !("data" in value)) throw new ServiceError(503, "El servicio devolvió una respuesta incompatible.")
   return value
 }
-export const publicData = cache(async <T>(path: string, search = "") => {
+export const publicData = cache(async <T>(path: string, search = "", revalidate = true) => {
   const query = new URLSearchParams(search)
   if (endpoint("GET", path, query) !== "public") throw new ServiceError(404)
-  return read<T>(await adapter(path, "GET", query, undefined, undefined, undefined, true))
+  return read<T>(await adapter(path, "GET", query, undefined, undefined, undefined, revalidate))
 })
 export async function currentUser(accessToken?: string, demoId?: string) {
   if (demo ? !demoId : !accessToken) return null

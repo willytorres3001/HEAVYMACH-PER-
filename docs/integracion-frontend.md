@@ -1,6 +1,6 @@
 # Integración del frontend con Express
 
-La especificación se encontró inicialmente en la raíz. Se conservó el archivo original y se copió a `docs/especificacion-frontend.txt`. La rama compartida contiene la base de Express y MongoDB. Su único endpoint implementado es GET /api/health, según el [contrato inicial](api-contract.md). La integración con el backend real queda pendiente de comprobar con una instancia de Express y de implementar los endpoints de negocio indicados abajo.
+La especificación se encontró inicialmente en la raíz. Se conservó el archivo original y se copió a `docs/especificacion-frontend.txt`. El [contrato inicial](api-contract.md) describe la base de Express y MongoDB presente en esta rama. El servidor publicado en Render tiene un contrato más reciente. La integración verificada en esta etapa cubre el listado público de maquinaria.
 
 ## Adaptadores y seguridad
 
@@ -28,9 +28,19 @@ Las rutas se expresan respecto a `API_URL`, que ya incluye `/api`. Se espera JSO
 
 Las fechas de alquiler se envían en `YYYY-MM-DD`. El intervalo es `[inicio, devolución)`. Los precios de maquinaria se expresan en soles. Las vistas resuelven los nombres asociados usando los IDs disponibles. Cuando un usuario no tiene permiso para consultar el directorio, se muestra el identificador del cliente.
 
+## Listado público de maquinaria
+
+El frontend consulta `GET /api/machines?limit=100` en Render a través de su servicio de servidor. Swagger declara acceso público para el listado y admite credenciales opcionales. La consulta se comprobó sin autenticación. El máximo documentado de `limit` es 100.
+
+La respuesta verificada es `{ success, message, data, pagination }`. La tarjeta usa `_id`, `code`, `name`, `brand`, `location`, `dailyRate`, `images` y `operationalStatus`. Los registros públicos observados no incluyen `active`. Se respeta la selección que devuelve el listado público. Las fotos devueltas usan `res.cloudinary.com`. El catálogo muestra un aviso si la consulta falla y un estado vacío si `data` es un arreglo vacío.
+
+Esta verificación cubre el listado público. Las fichas, los filtros, la paginación interactiva y las operaciones privadas deben validarse en etapas separadas.
+
+[Swagger publicado en Render](https://heavymach-backend.onrender.com/api/docs/)
+
 ## Acceso con Google
 
-Express todavía solo expone `GET /api/health`. El frontend prepara un intercambio de servidor a servidor mediante `POST /api/auth/google` cuando NextAuth completa el callback OAuth de Google. El BFF del navegador mantiene su lista de rutas y no publica este intercambio. El frontend habilita el proveedor cuando las credenciales están presentes y `GOOGLE_AUTH_BACKEND_READY=true` confirma que Express implementa tanto el intercambio como `GET /api/auth/me`.
+La copia inicial de Express incluida en esta rama solo registra `GET /api/health`. El frontend prepara un intercambio de servidor a servidor mediante `POST /api/auth/google` cuando NextAuth completa el callback OAuth de Google. El BFF del navegador mantiene su lista de rutas y no publica este intercambio. El frontend habilita el proveedor cuando las credenciales están presentes y `GOOGLE_AUTH_BACKEND_READY=true` confirma que Express implementa tanto el intercambio como `GET /api/auth/me`.
 
 **Solicitud** `Content-Type: application/json` con `{ "idToken": "<ID token de Google>" }`. El frontend envía únicamente el ID token obtenido del callback de Google.
 
@@ -64,4 +74,4 @@ Express todavía solo expone `GET /api/health`. El frontend prepara un intercamb
 
 ## Evidencias por entorno
 
-Cinco pruebas de Playwright en Chromium pasaron con el adaptador de demostración. Cubren catálogo, responsive, autenticación, roles, cotización y reserva, conflicto de fechas, imágenes, CSV y operaciones administrativas. Pasaron también lint, TypeScript con comprobación de declaraciones y el build de producción en modo API. La prueba de contrato usa el adaptador HTTP con un servidor de prueba separado y comprueba el manejo del JWT, autorización vigente, 204, 409 y 503. Ambos entornos usan datos ficticios. El adaptador persiste JSON e imágenes en disco. Para validar Express faltan su URL y cuentas de prueba, además de confirmar los contratos de la tabla. No se han verificado operaciones en MongoDB ni un despliegue en Vercel/Render.
+Cinco pruebas de Playwright en Chromium pasaron con el adaptador de demostración. Cubren catálogo, responsive, autenticación, roles, cotización y reserva, conflicto de fechas, imágenes, CSV y operaciones administrativas. Pasaron también lint, TypeScript con comprobación de declaraciones y el build de producción en modo API. La prueba de contrato usa el adaptador HTTP con un servidor de prueba separado y comprueba el manejo del JWT, autorización vigente, 204, 409 y 503. Ambos entornos usan datos ficticios. El adaptador persiste JSON e imágenes en disco. El listado público se verificó por separado contra la API de Render. Las operaciones privadas, la persistencia de los flujos y el despliegue del frontend en Vercel quedan por comprobar.

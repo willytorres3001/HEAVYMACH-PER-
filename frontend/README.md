@@ -22,6 +22,12 @@ npm.cmd run dev
 
 Abre [HeavyMach Perú](http://localhost:3000). Si el puerto está ocupado, fija un puerto con `npm.cmd run dev -- --port 3090` y ajusta `NEXTAUTH_URL` y `NEXT_PUBLIC_APP_URL` a ese mismo origen. El modo por defecto es `api`. En ese modo la aplicación usa `API_URL` y conserva los errores de conexión como estados de indisponibilidad.
 
+### Catálogo conectado a Render
+
+En modo API, `/maquinaria` consulta el listado público del backend configurado en `API_URL`. La plantilla apunta a Render y permite servir las fotos de `res.cloudinary.com` mediante `MACHINE_IMAGE_HOST`. Si ya tienes `.env.local`, actualiza esas dos variables allí y reinicia Next.js.
+
+Esta etapa muestra hasta 100 equipos de la primera respuesta pública. Las fichas, los filtros y la navegación de páginas del modo API quedan para la integración posterior. El modo demo conserva sus propios datos y controles.
+
 ### Acceso con Google
 
 En el frontend local que usa el puerto **3090**, la URI de retorno exacta es:

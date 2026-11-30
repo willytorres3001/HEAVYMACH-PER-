@@ -30,11 +30,22 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
   const base = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url") + "." + Buffer.from(JSON.stringify(payload)).toString("base64url")
   const token = base + "." + createHmac("sha256", "fixture-only").update(base).digest("base64url")
   const user = { _id: "fixture-user", firstName: "Elena", lastName: "Prueba", email: "fixture@heavymach.test", role: "ADMIN", active: true }
+  let machineResponse: unknown[] | null = [{
+    _id: "render-shape-1", id: "render-shape-1", code: "TEST-01", name: "Excavadora del contrato",
+    brand: "Prueba", location: "Lima", dailyRate: 1525, images: [], operationalStatus: "OPERATIONAL"
+  }]
   const upstream = new Promise<ReturnType<typeof createServer>>((resolve, reject) => {
     const server = createServer((req, res) => {
       const reply = (status: number, data: unknown) => {
         res.writeHead(status, { "Content-Type": "application/json", "X-Internal-Fixture": "hidden" })
         res.end(JSON.stringify({ success: status < 400, message: status < 400 ? "Operación completada." : "Respuesta de prueba.", data }))
+      }
+      if (req.url === "/api/machines?limit=100") {
+        if (req.headers.authorization) { reply(400, {}); return }
+        if (!machineResponse) { reply(503, {}); return }
+        res.writeHead(200, { "Content-Type": "application/json" })
+        res.end(JSON.stringify({ success: true, data: machineResponse, pagination: { total: machineResponse.length } }))
+        return
       }
       if (req.url === "/api/health") { reply(200, { ready: true }); return }
       if (req.url === "/api/auth/login" && req.method === "POST") { reply(200, { accessToken: token, user }); return }
@@ -51,6 +62,20 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
   })
   const server = await upstream
   try {
+    await page.goto("/maquinaria")
+    await expect(page.getByRole("heading", { name: "Excavadora del contrato" })).toBeVisible()
+    await expect(page.getByText(/1,525\.00/)).toBeVisible()
+    await expect(page.getByRole("link", { name: "Excavadora del contrato" })).toHaveCount(0)
+    await expect(page.getByText(/Modo demostración/)).toHaveCount(0)
+
+    machineResponse = []
+    await page.reload()
+    await expect(page.getByText("Todavía no hay maquinaria publicada.")).toBeVisible()
+    machineResponse = null
+    await page.reload()
+    await expect(page.getByText("No se pudo consultar el catálogo.")).toBeVisible()
+    await expect(page.locator(".machine-card")).toHaveCount(0)
+
     await page.goto("/login")
     await expect(page.getByText(/Modo demostración/)).toHaveCount(0)
     await page.getByLabel("Correo electrónico").fill(user.email)
