@@ -55,11 +55,14 @@ const referenceId = (value) => value && typeof value === 'object' ? value._id : 
 const machineSummary = (value) => value && typeof value === 'object' && value.name ? { _id: value._id, name: value.name, brand: value.brand, model: value.model, code: value.code } : undefined;
 const userSummary = (value) => value && typeof value === 'object' && value.firstName ? { _id: value._id, firstName: value.firstName, lastName: value.lastName, email: value.email } : undefined;
 
+const quoteExpiryDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Lima' });
+
 export function serializeQuote(document, { staff = false, effectiveStatus } = {}) {
   const source = plain(document);
   const result = {};
   for (const key of ['_id', 'code', 'startDate', 'endDate', 'projectLocation', 'workType', 'dailyHours', 'includeOperator', 'includeTransport', 'rentalDays', 'currency', 'observations', 'validUntil', 'respondedAt', 'acceptedAt', 'rejectedAt', 'cancelledAt', 'createdAt', 'updatedAt']) if (source[key] !== undefined) result[key] = source[key];
-  for (const key of ['startDate', 'endDate', 'validUntil']) if (result[key] instanceof Date) result[key] = formatBusinessDate(result[key]);
+  for (const key of ['startDate', 'endDate']) if (result[key] instanceof Date) result[key] = formatBusinessDate(result[key]);
+  if (result.validUntil instanceof Date) result.validUntil = quoteExpiryDate.format(result.validUntil);
   result.userId = referenceId(source.userId); result.machineId = referenceId(source.machineId); result.status = effectiveStatus ?? source.status;
   for (const [field, target] of [['estimatedTotalCents', 'estimatedTotal'], ['finalTotalCents', 'finalTotal'], ['operatorRateCents', 'operatorRate'], ['transportCostCents', 'transportCost']]) {
     if (source[field] != null) result[target] = centsToSoles(source[field]);
