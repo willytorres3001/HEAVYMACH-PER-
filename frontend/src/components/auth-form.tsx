@@ -14,6 +14,7 @@ import { api } from "@/services/client"
 const zodText = z.string()
 const zodBoolean = z.boolean()
 type Signup = z.infer<typeof signupSchema>
+const registrationFields = ["firstName", "lastName", "email", "phone", "password"] as const
 const loginErrors: Record<string, string> = {
   CredentialsSignin: "Correo o contraseña incorrectos.",
   ACCOUNT_INACTIVE: "Tu cuenta está desactivada. Contacta con el administrador.",
@@ -32,6 +33,7 @@ export function AuthForm({ signup, callback, google, oauthError }: {
   const [done, setDone] = useState(false)
   const [googleBusy, setGoogleBusy] = useState(false)
   const busy = useRef(false)
+  const registered = useRef(false)
   const form = useForm<Signup>({
     resolver: zodResolver(signup ? signupSchema : loginSchema.extend({
       firstName: zodText, lastName: zodText, phone: zodText, confirmPassword: zodText, terms: zodBoolean
@@ -39,7 +41,35 @@ export function AuthForm({ signup, callback, google, oauthError }: {
     defaultValues: { firstName: "", lastName: "", email: "", phone: "", password: "", confirmPassword: "", terms: false }
   })
   const { register, formState: { errors, isSubmitting }, setError } = form
-  const msg = (name: keyof Signup) => errors[name]?.message && <span className="field-error" role="alert">{errors[name]?.message}</span>
+  const msg = (name: keyof Signup) => errors[name]?.message &&
+    <span id={name + "-error"} className="field-error" role="alert">{errors[name]?.message}</span>
+  const field = (name: keyof Signup) => ({
+    "aria-invalid": !!errors[name],
+    "aria-describedby": errors[name] ? name + "-error" : undefined,
+    ...register(name),
+  })
+  function showRegistrationError(error: unknown) {
+    const status = error instanceof ServiceError ? error.status : 503
+    if (status === 409) {
+      setError("email", { message: "Ya existe una cuenta con ese correo electrónico." }, { shouldFocus: true })
+      return
+    }
+    if (status === 400 || status === 422) {
+      setFailure("Revisa los datos ingresados.")
+      const fields = error instanceof ServiceError ? error.fields : undefined
+      let focused = false
+      for (const name of registrationFields) {
+        const messages = fields?.[name]
+        if (Array.isArray(messages) && typeof messages[0] === "string") {
+          setError(name, { message: messages[0] }, { shouldFocus: !focused })
+          focused = true
+        }
+      }
+      return
+    }
+    setFailure(status === 429 ? "Demasiados intentos. Vuelve a intentarlo en unos minutos." :
+      "El servicio de registro no está disponible temporalmente. Intenta nuevamente.")
+  }
   const refQuery = callback ? { callbackUrl: callback } : undefined
   const googleHint = google === "demo" ? "Google requiere el modo API." :
     google === "unconfigured" ? "Faltan las credenciales de Google OAuth." :
@@ -63,12 +93,17 @@ export function AuthForm({ signup, callback, google, oauthError }: {
     <h1>{signup ? "Crear cuenta" : "Iniciar sesión"}</h1>
     <p className="muted">{signup ? "Regístrate para solicitar cotizaciones y consultar tus reservas." : "Accede a tu cuenta de HeavyMach Perú."}</p>
     <form className="stack" method="post" noValidate onSubmit={form.handleSubmit(async values => {
-      if (busy.current) return
+      if (busy.current || registered.current) return
       busy.current = true
       setFailure("")
       try {
         if (signup) {
-          await api("auth/register", "POST", values)
+          const { firstName, lastName, email, password, phone } = values
+          const result = await api<{ role: string }>("auth/register", "POST", {
+            firstName, lastName, email, password, ...(phone ? { phone } : {}),
+          })
+          if (result.data?.role !== "CLIENT") throw new ServiceError(503)
+          registered.current = true
           setDone(true)
           router.replace("/login?" + new URLSearchParams({ registered: "1", ...(refQuery || {}) }))
           return
@@ -82,27 +117,23 @@ export function AuthForm({ signup, callback, google, oauthError }: {
         const params = new URLSearchParams({ signedIn: "1", ...refQuery })
         window.location.replace("/login?" + params)
       } catch (error) {
-        setFailure(signup ? (error as Error).message : loginErrors.SERVICE_UNAVAILABLE)
-        if (error instanceof ServiceError && error.fields) {
-          for (const [key, messages] of Object.entries(error.fields)) {
-            if (key in values && messages[0]) setError(key as keyof Signup, { message: messages[0] })
-          }
-        }
+        if (signup) showRegistrationError(error)
+        else setFailure(loginErrors.SERVICE_UNAVAILABLE)
       } finally { busy.current = false }
     })}>
       {signup && <div className="form-grid">
-        <label className="field">Nombres<input autoComplete="given-name" aria-invalid={!!errors.firstName} {...register("firstName")} />{msg("firstName")}</label>
-        <label className="field">Apellidos<input autoComplete="family-name" aria-invalid={!!errors.lastName} {...register("lastName")} />{msg("lastName")}</label>
+        <label className="field">Nombres<input autoComplete="given-name" required {...field("firstName")} />{msg("firstName")}</label>
+        <label className="field">Apellidos<input autoComplete="family-name" required {...field("lastName")} />{msg("lastName")}</label>
       </div>}
-      <label className="field">Correo electrónico<input type="email" autoComplete="email" spellCheck={false} aria-invalid={!!errors.email} {...register("email")} />{msg("email")}</label>
-      {signup && <label className="field">Teléfono<input type="tel" autoComplete="tel" aria-invalid={!!errors.phone} {...register("phone")} />{msg("phone")}</label>}
+      <label className="field">Correo electrónico<input type="email" autoComplete="email" spellCheck={false} required {...field("email")} />{msg("email")}</label>
+      {signup && <label className="field">Teléfono (opcional)<input type="tel" autoComplete="tel" {...field("phone")} />{msg("phone")}</label>}
       <div className="field"><label htmlFor="password">Contraseña</label><div className="password-group">
-        <input id="password" type={reveal ? "text" : "password"} autoComplete={signup ? "new-password" : "current-password"} aria-invalid={!!errors.password} {...register("password")} />
+        <input id="password" type={reveal ? "text" : "password"} autoComplete={signup ? "new-password" : "current-password"} required {...field("password")} />
         <button type="button" className="button secondary" aria-pressed={reveal} onClick={() => setReveal(!reveal)}>{reveal ? "Ocultar" : "Mostrar"}</button>
       </div>{msg("password")}</div>
       {signup && <>
-        <label className="field">Confirmar contraseña<input type={reveal ? "text" : "password"} autoComplete="new-password" aria-invalid={!!errors.confirmPassword} {...register("confirmPassword")} />{msg("confirmPassword")}</label>
-        <div><label className="field"><input type="checkbox" aria-invalid={!!errors.terms} {...register("terms")} />Acepto los términos y la política de privacidad.</label>{msg("terms")}
+        <label className="field">Confirmar contraseña<input type={reveal ? "text" : "password"} autoComplete="new-password" required {...field("confirmPassword")} />{msg("confirmPassword")}</label>
+        <div><label className="field"><input type="checkbox" required {...field("terms")} />Acepto los términos y la política de privacidad.</label>{msg("terms")}
         <div className="actions text-sm"><Link href="/terminos">Leer términos</Link><Link href="/privacidad">Leer privacidad</Link></div></div>
       </>}
       <div aria-live="polite">{(failure || oauthError) && <div className="inline-error">{failure || oauthError}</div>}</div>

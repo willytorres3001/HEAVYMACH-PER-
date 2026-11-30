@@ -33,6 +33,10 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }
   let loginStatus = 200
   let meStatus = 200
+  let registrationStatus = 409
+  const registrations: unknown[] = []
+  let completeRegistration = () => {}
+  const registrationGate = new Promise<void>(resolve => { completeRegistration = resolve })
   const machineId = "6b0d5851d5752680f0c140d2"
   const machine = {
     _id: machineId, id: machineId, code: "TEST-01", name: "Excavadora del contrato",
@@ -109,6 +113,21 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
         return
       }
       if (req.url === "/api/health") { reply(200, { ready: true }); return }
+      if (req.url === "/api/auth/register" && req.method === "POST") {
+        let input = ""
+        req.setEncoding("utf8")
+        req.on("data", chunk => { input += chunk })
+        req.on("end", () => {
+          registrations.push(JSON.parse(input))
+          if (registrationStatus === 422) {
+            res.writeHead(422, { "Content-Type": "application/json" })
+            res.end(JSON.stringify({ success: false, message: "Error de validación", errors: { firstName: ["Revisa los nombres de prueba."], phone: ["Revisa el teléfono de prueba."] } }))
+          } else if (registrationStatus === 201) {
+            void registrationGate.then(() => reply(201, { ...user, role: "CLIENT" }))
+          } else reply(registrationStatus, {})
+        })
+        return
+      }
       if (req.url === "/api/auth/login" && req.method === "POST") {
         reply(loginStatus, loginStatus === 200 ? { accessToken: token, tokenType: "Bearer", expiresIn: 180, user } : {})
         return
@@ -229,6 +248,60 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     await expect(page.getByText("No se pudo consultar el catálogo.")).toBeVisible()
     await expect(page.locator(".machine-card")).toHaveCount(0)
 
+    await test.step("registro público con el contrato HTTP simulado", async () => {
+      await page.goto("/registro")
+      const submit = page.getByRole("button", { name: "Crear cuenta" })
+      const names = page.locator('[name="firstName"]')
+      const email = page.locator('[name="email"]')
+      const phone = page.locator('[name="phone"]')
+      const confirmation = page.locator('[name="confirmPassword"]')
+      await expect(page.locator('[name="role"]')).toHaveCount(0)
+      await names.fill(" Elena ")
+      await page.locator('[name="lastName"]').fill(" Prueba ")
+      await email.fill("NUEVA@HEAVYMACH.TEST")
+      await page.locator('[name="password"]').fill("fixture-password")
+      await confirmation.fill("no-coincide")
+      await page.locator('[name="terms"]').check()
+      await submit.click()
+      await expect(confirmation).toHaveAccessibleDescription("Las contraseñas deben coincidir.")
+      expect(registrations).toHaveLength(0)
+
+      await confirmation.fill("fixture-password")
+      await submit.click()
+      await expect(email).toHaveAccessibleDescription("Ya existe una cuenta con ese correo electrónico.")
+      expect(registrations[0]).toEqual({ firstName: "Elena", lastName: "Prueba", email: "nueva@heavymach.test", password: "fixture-password" })
+
+      registrationStatus = 422
+      await phone.fill("+51 987 654 321")
+      await submit.click()
+      await expect(names).toHaveAccessibleDescription("Revisa los nombres de prueba.")
+      await expect(phone).toHaveAccessibleDescription("Revisa el teléfono de prueba.")
+      expect(registrations[1]).toMatchObject({ phone: "+51 987 654 321" })
+
+      registrationStatus = 503
+      await submit.click()
+      await expect(page.getByText(/El servicio de registro no está disponible temporalmente/)).toBeVisible()
+
+      const rejected = await page.request.post("/api/backend/auth/register", {
+        headers: { Origin: new URL(page.url()).origin },
+        data: { ...(registrations[0] as object), role: "ADMIN" },
+      })
+      expect(rejected.status()).toBe(422)
+      expect(registrations).toHaveLength(3)
+
+      registrationStatus = 201
+      await submit.click()
+      const pending = page.getByRole("button", { name: "Procesando…" })
+      await expect(pending).toBeDisabled()
+      await email.press("Enter")
+      await expect.poll(() => registrations.length).toBe(4)
+      completeRegistration()
+      await expect(page).toHaveURL(/\/login\?registered=1$/)
+      await expect(page.getByText("Tu cuenta está lista. Inicia sesión con tus credenciales.")).toBeVisible()
+      expect(registrations).toHaveLength(4)
+      expect(await (await page.request.get("/api/auth/session")).json()).toEqual({})
+    })
+
     const login = async () => {
       await page.getByLabel("Correo electrónico").fill(user.email)
       await page.getByLabel("Contraseña", { exact: true }).fill("fixture-password")
@@ -313,6 +386,7 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     await page.goto("/gestion/dashboard")
     await expect(page).toHaveURL(/\/403$/)
   } finally {
+    completeRegistration()
     releaseStale()
     await new Promise<void>((resolve, reject) => { server.close(error => error ? reject(error) : resolve()); server.closeAllConnections() })
   }

@@ -5,7 +5,7 @@ import { identity } from "@/lib/auth"
 import { hasPermission } from "@/lib/permissions"
 import { adapter, demo } from "@/services/server"
 import { ServiceError } from "@/lib/errors"
-import { passwordSchema, profileSchema, registerSchema } from "@/lib/schemas"
+import { clientRegistrationSchema, passwordSchema, profileSchema, registerSchema } from "@/lib/schemas"
 
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }
 function error(status: number, message?: string, errors?: Record<string, string[]>) {
@@ -57,7 +57,8 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
       if (!body) return error(400, "Formato de datos inválido.")
     }
     if (path === "auth/register" || (path === "users" && method === "POST")) {
-      const parsed = registerSchema.safeParse(body)
+      const schema = path === "auth/register" ? clientRegistrationSchema : registerSchema
+      const parsed = schema.safeParse(body)
       if (!parsed.success) return error(422, undefined, parsed.error.flatten().fieldErrors)
       body = path === "users" ? { ...parsed.data, role: "STAFF" } : parsed.data
     } else if (method === "PATCH" && /^users\/[A-Za-z0-9_-]+$/.test(path)) {

@@ -15,7 +15,7 @@ Las rutas se expresan respecto a `API_URL`, que ya incluye `/api`. Se espera JSO
 
 | Módulo | Operaciones y acuerdos pendientes |
 | --- | --- |
-| Salud y autenticación | El inicio por contraseña y la sesión se describen abajo. Registro, reglas de alta y verificación de los datos de los paneles quedan para etapas posteriores. |
+| Salud y autenticación | El inicio por contraseña y la sesión se describen abajo. El alta de clientes se describe en la sección de registro público. La verificación de los datos de los paneles queda para otra etapa. |
 | Perfil y usuarios | `PATCH /users/me` con nombres, apellidos, email y teléfono. `PATCH /users/me/password` con `currentPassword` y `newPassword`. Confirmar listados, alta STAFF, edición, `PATCH /users/:id/role` con `role`, y `PATCH /users/:id/status` con `active`. Entregar solo campos públicos del usuario. |
 | Maquinaria y categorías | El contrato público verificado se describe en las secciones siguientes. Pendiente confirmar CRUD de gestión, `scope=management` para incluir inactivos tras autorización, `machineCount` y reactivación mediante PUT de categorías. |
 | Cotizaciones | Confirmar creación, listados global y propio, consulta por ID, `respond` con `finalTotal`, `staffObservations`, `validUntil`, `decision` con `ACCEPTED` o `REJECTED`, y `cancel`. Express determina estimaciones e importes finales, vigencia y propietarios. |
@@ -35,6 +35,14 @@ Las fechas de alquiler se envían en `YYYY-MM-DD`. El intervalo es `[inicio, dev
 - El JWT de Express se guarda en el contenido cifrado de la cookie HttpOnly de NextAuth. El navegador recibe una proyección pública de identidad y la expiración, o un estado de verificación temporal sin identidad. Se usa el `exp` del JWT para cortar el acceso y limitar la expiración visible. La configuración de referencia de Express usa una hora por defecto y `expiresIn` refleja su duración efectiva. Express valida la firma y revocación. Este flujo vuelve a pedir credenciales cuando el token vence.
 - ADMIN, STAFF y CLIENT llegan a `/admin/dashboard`, `/gestion/dashboard` y `/cliente/dashboard`. Un destino pedido se acepta únicamente si es una ruta interna protegida y corresponde a permisos del rol vigente. Los paneles abren en modo API con su estructura y navegación. Sus indicadores quedan para otra etapa.
 - Swagger de Render respondió y los sondeos sin cuentas devolvieron 422 en login sin campos y 401 en `/auth/me` sin Bearer. El formato de éxito, los errores de credenciales y la expiración se contrastaron con el código de `origin/develop`. Los accesos correctos de los tres roles, el cambio de rol, la baja, la recuperación tras 503 y el cierre se prueban con un servidor HTTP simulado. El usuario del proyecto verificó manualmente que el login funciona con cuentas reales en Render. La duración efectiva del JWT en Render sigue pendiente de verificación.
+
+## Registro público de clientes
+
+`/registro` envía a Express mediante el BFF `POST /api/backend/auth/register`. Render exige `firstName`, `lastName`, `email` y `password`. Los nombres admiten de 2 a 80 caracteres y los apellidos de 2 a 100. El teléfono es opcional y admite de 7 a 20 caracteres del conjunto de dígitos, espacios, paréntesis y guiones, con un prefijo `+` opcional. La contraseña conserva su contenido y debe tener al menos 8 caracteres y como máximo 72 bytes UTF-8. Los campos opcionales de empresa y documento están disponibles en el contrato de Express. El formulario público mantiene sus campos actuales.
+
+El BFF acepta solo los campos del formulario público que consume Express. La confirmación de contraseña y la aceptación de términos se validan en el formulario y no se envían. Express asigna `CLIENT` al crear el usuario. El 201 devuelve el usuario público sin token. El frontend confirma el alta en `/login` para que el cliente inicie sesión con sus credenciales.
+
+El 409 de correo duplicado aparece junto al correo. Los errores de validación 422 se asocian a los campos informados. La interfaz diferencia el límite de intentos y una interrupción temporal. Swagger se consultó en Render y un cuerpo vacío devolvió 422 con los campos requeridos. Las altas automatizadas se ejecutan contra un servidor simulado. El usuario del proyecto verificó manualmente en Render el registro y el inicio de sesión con la cuenta creada.
 
 ## Listado público de maquinaria
 
