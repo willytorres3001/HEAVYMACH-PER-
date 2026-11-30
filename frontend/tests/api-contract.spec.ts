@@ -38,6 +38,13 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     category: { name: "Excavadoras" }, powerHP: 0, description: "Descripción pública del equipo."
   }
   let machineResponse: unknown[] | null = [machine]
+  const peru = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Lima" })
+  const day = (offset: number) => peru.format(new Date(Date.now() + offset * 86400000))
+  const start = day(10), availableEnd = day(11), reservedEnd = day(12), staleEnd = day(13), errorEnd = day(14), maintenanceEnd = day(15)
+  const intervals: { startDate: string | null; endDate: string | null }[] = []
+  let releaseStale = () => {}
+  const staleResponse = new Promise<void>(resolve => { releaseStale = resolve })
+  let staleReplySent = false
   const upstream = new Promise<ReturnType<typeof createServer>>((resolve, reject) => {
     const server = createServer((req, res) => {
       const reply = (status: number, data: unknown) => {
@@ -49,6 +56,26 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
         if (!machineResponse) { reply(503, {}); return }
         res.writeHead(200, { "Content-Type": "application/json" })
         res.end(JSON.stringify({ success: true, data: machineResponse, pagination: { total: machineResponse.length } }))
+        return
+      }
+      if (req.url?.startsWith("/api/machines/" + machineId + "/availability?")) {
+        if (req.method !== "GET" || req.headers.authorization) { reply(400, {}); return }
+        const params = new URL(req.url, "http://localhost").searchParams
+        const startDate = params.get("startDate"), endDate = params.get("endDate")
+        intervals.push({ startDate, endDate })
+        if (startDate !== start || !endDate) { reply(422, {}); return }
+        if (endDate === errorEnd) { reply(503, {}); return }
+        const reason = endDate === reservedEnd ? "RESERVATION_CONFLICT" :
+          endDate === maintenanceEnd ? "MAINTENANCE_CONFLICT" : null
+        const send = () => reply(200, {
+          machineId, available: !reason, reason, startDate, endDate, currency: "PEN",
+          rentalDays: 1, dailyRate: 1525, estimatedRentalTotal: 1525
+        })
+        if (endDate === staleEnd) {
+          void staleResponse.then(() => { send(); staleReplySent = true })
+          return
+        }
+        send()
         return
       }
       if (req.url?.startsWith("/api/machines/")) {
@@ -87,7 +114,51 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     await expect(page.getByText("Sin dato", { exact: true })).toHaveCount(1)
     await expect(page.getByText("Horómetro", { exact: true })).toHaveCount(0)
     await expect(page.getByRole("button", { name: "Consultar disponibilidad" })).toBeDisabled()
-    await expect(page.getByRole("button", { name: "Solicitar cotización" })).toBeDisabled()
+    const quote = page.getByRole("button", { name: "Solicitar cotización" })
+    await expect(quote).toBeDisabled()
+    await expect(quote).toHaveCSS("cursor", "not-allowed")
+    const consult = page.getByRole("button", { name: "Consultar disponibilidad" })
+    const startInput = page.getByLabel("Inicio", { exact: true })
+    const endInput = page.getByLabel("Devolución", { exact: true })
+    await startInput.fill(day(-1))
+    await endInput.fill(availableEnd)
+    await expect(page.getByText("Elige fechas desde hoy.")).toBeVisible()
+    await expect(consult).toBeDisabled()
+    await startInput.fill(start)
+    await endInput.fill(start)
+    await expect(page.getByText(/una devolución posterior/)).toBeVisible()
+    await expect(consult).toBeDisabled()
+    expect(intervals).toHaveLength(0)
+
+    await endInput.fill(availableEnd)
+    await consult.click()
+    await expect(page.getByText(/Disponible en las fechas consultadas/)).toBeVisible()
+    expect(intervals[0]).toEqual({ startDate: start, endDate: availableEnd })
+    await endInput.fill(staleEnd)
+    await expect(page.getByText(/Disponible en las fechas consultadas/)).toHaveCount(0)
+    await consult.click()
+    await expect(page.getByRole("button", { name: "Consultando…" })).toHaveCSS("cursor", "progress")
+    await expect.poll(() => intervals.some(interval => interval.endDate === staleEnd)).toBe(true)
+    await endInput.fill(reservedEnd)
+    await expect(consult).toBeEnabled()
+    await consult.click()
+    const reserved = page.getByText(/Hay una reserva que coincide/)
+    await expect(reserved).toBeVisible()
+    releaseStale()
+    await expect.poll(() => staleReplySent).toBe(true)
+    await expect(reserved).toBeVisible()
+    await expect(page.getByText(/Disponible en las fechas consultadas/)).toHaveCount(0)
+
+    await endInput.fill(maintenanceEnd)
+    await expect(reserved).toHaveCount(0)
+    await consult.click()
+    await expect(page.getByText(/Hay un mantenimiento programado/)).toBeVisible()
+    await endInput.fill(errorEnd)
+    await consult.click()
+    await expect(page.locator(".inline-error")).toBeVisible()
+    await expect(consult).toBeEnabled()
+    await expect(quote).toBeDisabled()
+
     const secondPhoto = page.getByRole("button", { name: "Ver foto 2" })
     await secondPhoto.click()
     await expect(secondPhoto).toHaveAttribute("aria-pressed", "true")
@@ -135,6 +206,7 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     user.active = false
     expect((await page.request.get("/api/backend/auth/me")).status()).toBe(401)
   } finally {
+    releaseStale()
     await new Promise<void>((resolve, reject) => { server.close(error => error ? reject(error) : resolve()); server.closeAllConnections() })
   }
   expect((await page.request.get("/api/backend/health")).status()).toBe(503)

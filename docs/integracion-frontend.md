@@ -40,7 +40,11 @@ Las tarjetas enlazan con `_id` a `/maquinaria/[id]`. El servidor consulta `GET /
 
 La ficha distingue mediciones ausentes de un cero explícito. Muestra el peso sin unidad mientras Swagger carezca de ese dato y el diccionario de `origin/develop` indique toneladas para valores como `36900`. Las fotos usan el mismo origen permitido de Cloudinary. Se verificó también la respuesta de equipo inexistente de Render.
 
-La disponibilidad y la cotización se muestran deshabilitadas en la ficha de API. Los filtros, la paginación interactiva y las operaciones privadas deben validarse en etapas separadas.
+### Disponibilidad por intervalo
+
+El formulario usa el BFF con `GET /api/backend/machines/{id}/availability?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`. Render permite la consulta pública y devuelve `available`, `reason`, las fechas, `rentalDays`, `dailyRate`, `estimatedRentalTotal` y `currency`. Esta vista muestra `available` y el motivo público cuando se reconoce. La devolución es el extremo excluido del intervalo y debe ser posterior al inicio. Aunque Render permite consultar intervalos históricos, el formulario de alquiler rechaza fechas pasadas según el día comercial de Lima.
+
+La consulta solo lee datos. El resultado se borra al editar las fechas y las respuestas canceladas se descartan. La cotización sigue deshabilitada en modo API. Los filtros, la paginación interactiva, el calendario mensual y las operaciones privadas quedan en etapas separadas.
 
 [Swagger publicado en Render](https://heavymach-backend.onrender.com/api/docs/)
 

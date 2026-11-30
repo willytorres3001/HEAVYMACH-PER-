@@ -1,38 +1,87 @@
 "use client"
-import { useState, useRef } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { useClientReady } from "@/hooks/use-client-ready"
-import { api } from "@/services/client"
-import { today, validRange } from "@/lib/format"
+import { today, validDate, validRange } from "@/lib/format"
+import { getMachineAvailability } from "@/services/availability"
 import { Notice } from "./shared"
-export function Availability({ id, disabled = false }: { id: string; disabled?: boolean }) {
+
+const reasons: Partial<Record<string, string>> = {
+  RESERVATION_CONFLICT: "Hay una reserva que coincide con el intervalo solicitado.",
+  RENTAL_IN_PROGRESS: "El equipo está en alquiler.",
+  OVERDUE_RENTAL: "El equipo está en alquiler y su devolución está vencida.",
+  MAINTENANCE_CONFLICT: "Hay un mantenimiento programado en el intervalo solicitado.",
+  MAINTENANCE_IN_PROGRESS: "El equipo está en mantenimiento.",
+  OVERDUE_MAINTENANCE: "El mantenimiento del equipo está fuera de plazo.",
+  MACHINE_NOT_OPERATIONAL: "El equipo no está operativo.",
+  CATEGORY_NOT_AVAILABLE: "La categoría del equipo no está disponible.",
+}
+
+export function Availability({ id }: { id: string }) {
   const ready = useClientReady()
-  const pending = useRef(false)
+  const pending = useRef<AbortController | null>(null)
+  const [dates, setDates] = useState({ startDate: "", endDate: "" })
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<{ message: string; error?: boolean }>()
-  return <form className="stack" method="post" onChange={() => setResult(undefined)} onSubmit={async event => {
+  const { startDate, endDate } = dates
+  const minimum = today()
+  const invalidStart = Boolean(startDate && (!validDate(startDate) || startDate < minimum))
+  const pastEnd = Boolean(endDate && endDate < minimum)
+  const invalidEnd = pastEnd || Boolean(startDate && endDate && !validRange(startDate, endDate))
+  const validation = invalidStart || pastEnd ? "Elige fechas desde hoy." :
+    invalidEnd ? "Elige un inicio desde hoy y una devolución posterior." : undefined
+  const canSubmit = Boolean(startDate && endDate && !validation)
+
+  useEffect(() => () => {
+    pending.current?.abort()
+    pending.current = null
+  }, [])
+
+  function edit(field: keyof typeof dates, value: string) {
+    pending.current?.abort()
+    pending.current = null
+    setDates(previous => ({ ...previous, [field]: value }))
+    setLoading(false)
+    setResult(undefined)
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (disabled || pending.current) return
-    const form = new FormData(event.currentTarget)
-    const startDate = String(form.get("startDate")), endDate = String(form.get("endDate"))
-    if (!validRange(startDate, endDate) || startDate < today()) {
-      setResult({ message: "Elige un inicio desde hoy y una devolución posterior.", error: true })
-      return
-    }
-    pending.current = true
+    if (!canSubmit || startDate < today() || pending.current) return
+
+    const request = new AbortController()
+    pending.current = request
     setLoading(true)
+    setResult(undefined)
     try {
-      const { data } = await api<{ available: boolean }>("machines/" + id + "/availability?" + new URLSearchParams({ startDate, endDate }))
-      if (typeof data?.available !== "boolean") throw new Error("La respuesta de disponibilidad no tiene el formato esperado.")
-      setResult({ message: data.available ? "Disponible en las fechas consultadas. La disponibilidad se confirma al reservar." : "El equipo no está disponible en esas fechas." })
+      const { available, reason } = await getMachineAvailability(id, startDate, endDate, request.signal)
+      if (pending.current !== request) return
+      const explanation = reason && Object.hasOwn(reasons, reason) ? reasons[reason] : undefined
+      setResult({ message: available ? "Disponible en las fechas consultadas. La disponibilidad se confirma al reservar." :
+        "El equipo no está disponible en esas fechas." + (explanation ? " " + explanation : "") })
     } catch (cause) {
-      setResult({ message: (cause as Error).message, error: true })
-    } finally { pending.current = false; setLoading(false) }
-  }}>
+      if (pending.current !== request) return
+      setResult({ message: cause instanceof Error ? cause.message : "No se pudo consultar la disponibilidad.", error: true })
+    } finally {
+      if (pending.current === request) {
+        pending.current = null
+        setLoading(false)
+      }
+    }
+  }
+
+  return <form className="stack" method="post" onSubmit={submit}>
     <div className="form-grid">
-      <label className="field">Inicio<input name="startDate" type="date" min={today()} required disabled={disabled || loading} /></label>
-      <label className="field">Devolución<input name="endDate" type="date" min={today()} required disabled={disabled || loading} /></label>
+      <label className="field">Inicio<input name="startDate" type="date" min={minimum} required value={startDate}
+        aria-invalid={invalidStart} aria-describedby={validation ? "availability-dates" : undefined}
+        onChange={event => edit("startDate", event.target.value)} /></label>
+      <label className="field">Devolución<input name="endDate" type="date" min={!invalidStart && startDate ? startDate : minimum} required value={endDate}
+        aria-invalid={invalidEnd} aria-describedby={validation ? "availability-dates" : undefined}
+        onChange={event => edit("endDate", event.target.value)} /></label>
     </div>
-    <button className="button secondary" disabled={disabled || !ready || loading}>{loading ? "Consultando…" : "Consultar disponibilidad"}</button>
+    {validation && <p id="availability-dates" className="field-error mb-0" role="alert">{validation}</p>}
+    <button className="button secondary" aria-busy={loading} disabled={!ready || !canSubmit || loading}>
+      {loading ? "Consultando…" : "Consultar disponibilidad"}
+    </button>
     {result && <Notice error={result.error}>{result.message}</Notice>}
   </form>
 }

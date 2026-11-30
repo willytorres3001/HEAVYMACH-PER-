@@ -36,7 +36,7 @@ test("catálogo, filtros por URL, paginación, detalle, fechas, SEO y responsive
   await expect(page).toHaveTitle(/Excavadora CAT 320C/)
   await page.getByLabel("Inicio", { exact: true }).fill(future(10))
   await page.getByLabel("Devolución").fill(future(10))
-  await page.getByRole("button", { name: "Consultar disponibilidad" }).click()
+  await expect(page.getByRole("button", { name: "Consultar disponibilidad" })).toBeDisabled()
   await expect(page.getByText(/Elige un inicio desde hoy y una devolución posterior/)).toBeVisible()
   await page.getByLabel("Devolución").fill(future(12))
   await page.getByRole("button", { name: "Consultar disponibilidad" }).click()
