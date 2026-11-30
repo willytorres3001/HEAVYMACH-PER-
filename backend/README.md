@@ -19,7 +19,53 @@ La API escucha en `PORT` (default 5000) y enlaza `0.0.0.0`. MongoDB debe soporta
 - `npm run test:integration`: suite aislada opcional, solo acepta bases `heavymach_test` o `heavymach_test_<suffix>` y requiere `NODE_ENV=test`.
 - `npm run verify:models`: modelos e índices declarados, sin sincronizar índices en Atlas.
 - `npm run seed:admin`, `npm run seed:categories`: scripts manuales existentes.
-- `npm run seed:demo`: preview por defecto. Aplicar requiere `--apply`, `SEED_DEMO_CONFIRM=HEAVYMACH-DEMO-ONLY`, base URI `heavymach_db`; opcionalmente `DEMO_USERS_JSON` con seis cuentas `.test` (1 ADMIN, 2 STAFF, 3 CLIENT), contraseñas distintas. Solo crea cuentas/categorías/máquinas ausentes (hasta 8/16), no edita ni reactiva documentos existentes y no crea historial comercial. Nunca se ejecutó aquí. Usa `images: []`; el frontend debe mostrar placeholders.
+- `npm run seed:demo`: preview por defecto. La aplicación requiere las seis cuentas privadas `.test` (1 ADMIN, 2 STAFF y 3 CLIENT), `--apply`, `SEED_DEMO_CONFIRM=HEAVYMACH-DEMO-ONLY` y un URI de `heavymach_db`. Crea categorías, máquinas, cotizaciones, reservas y mantenimientos que falten por código estable; omite códigos existentes y conflictos de integridad sin editar ni reactivar datos. No borra datos. Nunca se ejecutó aquí. Las máquinas usan `images: []`; el frontend debe mostrar placeholders.
+
+### Seed comercial de demostración
+
+El escenario previsto contiene 8 categorías, 16 máquinas, 12 cotizaciones, 6 reservas y 6 mantenimientos. También crea una cuenta de cada usuario requerido solo cuando se proporcionan sus credenciales. Para generar cotizaciones, reservas y mantenimientos se necesitan las 6 cuentas activas con los roles esperados y las 16 máquinas de demostración activas. Si faltan o hay conflictos con alquileres/mantenimientos existentes, el script informa y omite los registros comerciales afectados. Las tarifas y costos son ficticios, en PEN y no representan una oferta comercial.
+
+Previsualiza sin conexión ni escrituras:
+
+```powershell
+npm.cmd run seed:demo
+```
+
+Para aplicar en PowerShell, ejecuta este bloque interactivo desde `backend`. Los correos son ficticios; cada contraseña se captura como SecureString, nunca forma parte de los comandos ni se escribe a un archivo. El JSON solo vive en el entorno del proceso hijo y se limpia al terminar:
+
+```powershell
+function Read-DemoPassword([string]$Label) {
+  $secure = Read-Host "Contraseña para $Label" -AsSecureString
+  $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+  try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
+  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr); $secure.Dispose() }
+}
+
+$accounts = @(
+  @{ email = 'admin.demo@heavymach.test'; firstName = 'Admin'; lastName = 'Demo'; role = 'ADMIN' },
+  @{ email = 'staff1.demo@heavymach.test'; firstName = 'Staff'; lastName = 'Demo Uno'; role = 'STAFF' },
+  @{ email = 'staff2.demo@heavymach.test'; firstName = 'Staff'; lastName = 'Demo Dos'; role = 'STAFF' },
+  @{ email = 'cliente1.demo@heavymach.test'; firstName = 'Cliente'; lastName = 'Demo Uno'; role = 'CLIENT' },
+  @{ email = 'cliente2.demo@heavymach.test'; firstName = 'Cliente'; lastName = 'Demo Dos'; role = 'CLIENT' },
+  @{ email = 'cliente3.demo@heavymach.test'; firstName = 'Cliente'; lastName = 'Demo Tres'; role = 'CLIENT' }
+)
+
+try {
+  foreach ($account in $accounts) { $account.password = Read-DemoPassword $account.email }
+  $env:DEMO_USERS_JSON = ConvertTo-Json -InputObject $accounts -Compress
+  $env:SEED_DEMO_CONFIRM = 'HEAVYMACH-DEMO-ONLY'
+  npm.cmd run seed:demo -- --apply
+  if ($LASTEXITCODE -ne 0) { throw "Seed falló con código $LASTEXITCODE" }
+}
+finally {
+  Remove-Item Env:DEMO_USERS_JSON -ErrorAction SilentlyContinue
+  Remove-Item Env:SEED_DEMO_CONFIRM -ErrorAction SilentlyContinue
+  foreach ($account in $accounts) { $account.password = $null }
+  $accounts = $null
+}
+```
+
+Antes de aplicar, asegúrate de que `MONGODB_URI` apunte a la base objetivo aprobada `heavymach_db`; el script valida ese nombre, exige confirmación y bloquea producción por defecto. No pongas el URI ni contraseñas directamente en el historial de PowerShell.
 - `npm run generate:postman`: regenera la colección y entorno desde OpenAPI.
 
 No ejecutes seeds contra una base compartida sin revisar URI y confirmación. No hay seeds en el arranque.
