@@ -48,6 +48,11 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     operationalStatus: "OPERATIONAL", categoryId: "6b0d584ed5752680f0c140a0", model: "HM-082", year: 2025,
     category: { name: "Excavadoras" }, powerHP: 0, description: "Descripción pública del equipo."
   }
+  const quoteId = "6b0d5851d5752680f0c140e0"
+  const proposalId = "6b0d5851d5752680f0c140e1"
+  const foreignId = "6b0d5851d5752680f0c140e2"
+  const quoteReads: URLSearchParams[] = []
+  let quoteReadStatus = 200
   const secondMachine = { ...machine, _id: "6b0d5851d5752680f0c140d3", name: "Cargador del contrato" }
   let machineResponse: typeof machine[] | null = [machine, secondMachine]
   const peru = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Lima" })
@@ -138,6 +143,33 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
       }
       if (req.headers.authorization !== "Bearer " + token || !user.active) { reply(401, {}); return }
       if (req.url === "/api/auth/me") { reply(meStatus, meStatus === 200 ? user : {}); return }
+      if (req.method === "GET" && (catalog.pathname === "/api/quotes/me" || catalog.pathname.startsWith("/api/quotes/"))) {
+        if (user.role !== "CLIENT") { reply(403, {}); return }
+        if (quoteReadStatus !== 200) { reply(quoteReadStatus, {}); return }
+        const request = {
+          _id: quoteId, userId: user._id, code: "COT-TEST-1", status: "PENDING", machineId,
+          machine: { name: machine.name, code: machine.code }, startDate: start, endDate: availableEnd,
+          createdAt: user.createdAt, includeOperator: true, includeTransport: false,
+        }
+        const proposal = { ...request, _id: proposalId, code: "COT-TEST-2", status: "QUOTED",
+          estimatedTotal: 1525, finalTotal: 0, operatorRate: 0, validUntil: availableEnd, respondedAt: user.updatedAt }
+        if (catalog.pathname === "/api/quotes/me") {
+          const params = catalog.searchParams
+          quoteReads.push(params)
+          if ([...params.keys()].some(key => !["page", "limit", "status", "search", "machineId", "sortBy", "sortOrder"].includes(key))) { reply(422, {}); return }
+          const rows = [request, proposal].filter(row => row.code.includes(params.get("search") || "") &&
+            (!params.has("machineId") || row.machineId === params.get("machineId")) &&
+            (!params.has("status") || row.status === params.get("status")))
+          const page = Number(params.get("page") || 1), limit = Number(params.get("limit") || 10)
+          res.writeHead(200, { "Content-Type": "application/json" })
+          res.end(JSON.stringify({ success: true, data: rows.slice((page - 1) * limit, page * limit),
+            pagination: { page, limit, total: rows.length, totalPages: Math.ceil(rows.length / limit) } }))
+        } else if (catalog.pathname.endsWith("/" + quoteId)) reply(200, request)
+        else if (catalog.pathname.endsWith("/" + proposalId)) reply(200, proposal)
+        else if (catalog.pathname.endsWith("/" + foreignId)) reply(200, { ...proposal, _id: foreignId, userId: "another-client", code: "COT-PRIVATE" })
+        else reply(404, {})
+        return
+      }
       if (req.url === "/api/quotes" && req.method === "POST") {
         if (user.role !== "CLIENT") { reply(500, {}); return }
         let body = ""
@@ -470,6 +502,64 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
       await expect(page.getByText("COT-TEST-1")).toBeVisible()
       await expect(page.getByRole("link", { name: "Ver mis cotizaciones" })).toHaveAttribute("href", "/cliente/cotizaciones")
       expect(quoteRequests).toHaveLength(3)
+    })
+    await test.step("lectura de cotizaciones propias y propuesta", async () => {
+      await page.setViewportSize({ width: 1280, height: 720 })
+      const path = "/cliente/cotizaciones"
+      const filters = new URLSearchParams({ limit: "1", search: "COT-TEST", machineId, sortBy: "startDate", sortOrder: "asc" })
+      await page.goto(path + "?" + filters + "&userId=arbitrary&startDate=" + start)
+      await expect(page.getByRole("heading", { name: "Mis cotizaciones" })).toBeVisible()
+      await expect(page.getByText("2 cotizaciones", { exact: true })).toBeVisible()
+      await expect(page.getByRole("link", { name: "COT-TEST-1" })).toBeVisible()
+      expect(Object.fromEntries(quoteReads.at(-1)!)).toEqual(Object.fromEntries(filters))
+      const next = page.getByRole("link", { name: "Siguiente" })
+      await next.click()
+      await expect(page.getByRole("link", { name: "COT-TEST-2" })).toBeVisible()
+      const query = new URL(page.url()).searchParams
+      expect(Object.fromEntries(query)).toEqual({ ...Object.fromEntries(filters), page: "2" })
+      await page.reload()
+      await expect(page.getByRole("link", { name: "COT-TEST-2" })).toBeVisible()
+      await page.goBack()
+      await expect(page.getByRole("link", { name: "COT-TEST-1" })).toBeVisible()
+      await page.locator('[name="status"]').selectOption("QUOTED")
+      await page.getByRole("button", { name: "Filtrar" }).click()
+      await expect(page.getByRole("link", { name: "COT-TEST-2" })).toBeVisible()
+      expect(new URL(page.url()).searchParams.get("page")).toBeNull()
+      await page.getByRole("link", { name: "COT-TEST-2" }).click()
+      await expect(page).toHaveURL(new RegExp("/" + proposalId + "$"))
+      await expect(page.getByRole("heading", { name: machine.name })).toBeVisible()
+      await expect(page.getByText("Solicitado", { exact: true })).toBeVisible()
+      await expect(page.getByText("No solicitado", { exact: true })).toBeVisible()
+      await expect(page.getByText("Importe referencial")).toBeVisible()
+      await expect(page.locator("dt").filter({ hasText: /^Importe definitivo$/ }).locator("xpath=following-sibling::dd")).toHaveText(/0[.,]00/)
+      await expect(page.locator("dt").filter({ hasText: /^Costo de transporte$/ }).locator("xpath=following-sibling::dd")).toHaveText("Sin dato")
+      await expect(page.getByRole("button", { name: /Aceptar|Rechazar|Cancelar|reservar/ })).toHaveCount(0)
+      await page.reload()
+      await expect(page.getByRole("heading", { name: "Cotización COT-TEST-2" })).toBeVisible()
+
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto(path + "/" + quoteId)
+      await expect(page.getByText(/aún no ha devuelto una propuesta comercial/)).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await page.getByRole("link", { name: "Ver cotizaciones de este equipo" }).click()
+      await expect(page.locator('[name="machineId"]')).toHaveValue(machineId)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      await page.goto(path + "?search=sin-resultados")
+      await expect(page.getByText("No hay registros para estos filtros.")).toBeVisible()
+      for (const id of [foreignId, "000000000000000000000001"]) {
+        await page.goto(path + "/" + id)
+        await expect(page.getByText("No se encontró la cotización o no tienes acceso a ella.")).toBeVisible()
+        await expect(page.getByText("COT-PRIVATE")).toHaveCount(0)
+      }
+      quoteReadStatus = 503
+      await page.goto(path)
+      await expect(page.getByText("No se pudieron cargar tus cotizaciones. Intenta nuevamente.")).toBeVisible()
+      await page.goto(path + "/" + quoteId)
+      await expect(page.getByText("No se pudo cargar la cotización. Intenta nuevamente.")).toBeVisible()
+      quoteReadStatus = 401
+      meStatus = 401
+      await page.goto(path + "/" + quoteId)
+      await expect(page).toHaveURL(/\/login/)
     })
   } finally {
     finishQuote()

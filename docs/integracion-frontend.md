@@ -18,7 +18,7 @@ Las rutas se expresan respecto a `API_URL`, que ya incluye `/api`. Se espera JSO
 | Salud y autenticación | El inicio por contraseña y la sesión se describen abajo. El alta de clientes se describe en la sección de registro público. La verificación de los datos de los paneles queda para otra etapa. |
 | Perfil y usuarios | `PATCH /users/me` con nombres, apellidos, email y teléfono. `PATCH /users/me/password` con `currentPassword` y `newPassword`. Confirmar listados, alta STAFF, edición, `PATCH /users/:id/role` con `role`, y `PATCH /users/:id/status` con `active`. Entregar solo campos públicos del usuario. |
 | Maquinaria y categorías | El contrato público verificado se describe en las secciones siguientes. Pendiente confirmar CRUD de gestión, `scope=management` para incluir inactivos tras autorización, `machineCount` y reactivación mediante PUT de categorías. |
-| Cotizaciones | La creación pública autenticada se describe abajo. Quedan pendientes los listados global y propio, la consulta por ID, `respond`, `decision` y `cancel`. Express determina estimaciones e importes finales, vigencia y propietarios. |
+| Cotizaciones | La creación pública autenticada se describe abajo. La lectura propia se describe abajo. Quedan pendientes el listado global, `respond`, `decision` y `cancel`. Express determina estimaciones e importes finales, vigencia y propietarios. |
 | Reservas | Confirmar creación con `{quoteId}` desde una cotización aceptada, filtro por `quoteId`, listados, detalles, `status` y `cancel-request`. Para rechazar la solicitud se propone `{cancellationDecision: "REJECTED"}` en `status`. Evitar duplicados y resolver conflictos de concurrencia con 409. |
 | Mantenimientos | `GET/POST /maintenances` y `PATCH /maintenances/:id`. Confirmar validación de fechas, costos y conflictos con alquileres. |
 | Archivos | `POST /uploads` multipart con uno o más campos `images`, respuesta `data.urls: string[]`. El cliente actualmente valida hasta 5 archivos JPG, PNG o WebP de 2 MB cada uno. Alinear restricciones y host de almacenamiento con Express. |
@@ -60,7 +60,17 @@ Desde la ficha, el enlace conserva `machineId`, `startDate` y `endDate` en la ru
 
 El cuerpo estricto incluye `machineId`, `startDate`, `endDate`, `projectLocation`, `workType` y `dailyHours`. Los campos opcionales son `includeOperator`, `includeTransport` y `observations`. Los límites de texto son 2–200 caracteres para ubicación, 2–120 para tipo de trabajo y hasta 2000 para observaciones. Las horas deben ser mayores que cero y como máximo 24. El inicio debe ser desde el día comercial actual de Lima y la devolución debe ser posterior. Las fechas viajan como `YYYY-MM-DD`.
 
-Express vuelve a verificar disponibilidad al recibir la solicitud. Un 409 muestra el conflicto y permite cambiar las fechas. El 201 devuelve la cotización pendiente en `data`; la confirmación muestra su `code` o `_id` y enlaza a la sección de cotizaciones. El listado, detalle y respuesta comercial quedan para otras etapas. Se consultó Swagger de Render y se verificó el envío con un servidor simulado. El usuario del proyecto verificó manualmente en Render que el equipo y las fechas se conservaron después del inicio de sesión y que la misma referencia apareció en la confirmación y en Mis cotizaciones.
+Express vuelve a verificar disponibilidad al recibir la solicitud. Un 409 muestra el conflicto y permite cambiar las fechas. El 201 devuelve la cotización pendiente en `data`; la confirmación muestra su `code` o `_id` y enlaza a la sección de cotizaciones. El envío de respuestas comerciales queda para otra etapa. Se consultó Swagger de Render y se verificó el envío con un servidor simulado. El usuario del proyecto verificó manualmente en Render que el equipo y las fechas se conservaron después del inicio de sesión y que la misma referencia apareció en la confirmación y en Mis cotizaciones.
+
+## Mis cotizaciones
+
+Las pantallas de lectura usan `GET /quotes/me` y `GET /quotes/{id}` con el Bearer de la sesión vigente, procesado en el servidor. Express limita ambos resultados al titular cuando el rol es CLIENT. El frontend verifica el titular antes de renderizar.
+
+El listado conserva en la URL `search`, `status`, `machineId`, `sortBy`, `sortOrder`, `page` y `limit`. La búsqueda aplica sobre la referencia, la ubicación y el tipo de trabajo. El estado acepta `PENDING`, `QUOTED`, `ACCEPTED`, `REJECTED`, `CANCELLED` y `EXPIRED`. Los campos de orden son `createdAt`, `startDate`, `validUntil` y `status`, con `asc` o `desc`. El límite del backend es 1–100, con 10 por defecto. Los enlaces de página conservan filtros y usan `pagination` de Express. Aplicar filtros vuelve a la primera página.
+
+La referencia enlaza al detalle. Ambos muestran el equipo resumido por Express. El detalle incluye intervalo, servicios solicitados y, cuando existe, propuesta comercial con importe definitivo, costos informados y vigencia. Los importes ausentes se muestran como tales. Las notas internas se excluyen de la vista del cliente.
+
+Swagger de Render y los dos 401 sin Bearer se comprobaron en vivo. El usuario ya había visto una solicitud real en Mis cotizaciones al probar su creación. Los casos de lectura autenticada, paginación y acceso a una cotización ajena se verificaron con un servidor simulado.
 
 ## Ficha pública de maquinaria
 
