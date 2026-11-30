@@ -25,7 +25,10 @@ export default defineConfig({
       API_URL: "http://127.0.0.1:" + (process.env.HEAVYMACH_FIXTURE_PORT || "3199") + "/api",
       NEXTAUTH_URL: url,
       NEXT_PUBLIC_APP_URL: url,
-      NEXTAUTH_SECRET: randomBytes(32).toString("hex")
+      NEXTAUTH_SECRET: randomBytes(32).toString("hex"),
+      GOOGLE_CLIENT_ID: "feature-check.apps.googleusercontent.com",
+      GOOGLE_CLIENT_SECRET: "feature-check-only",
+      GOOGLE_AUTH_BACKEND_READY: process.env.HEAVYMACH_TEST_GOOGLE_BACKEND_READY ?? "true"
     }
   }
 })

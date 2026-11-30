@@ -4,12 +4,14 @@ import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import type { NextAuthOptions } from "next-auth"
 import CredentialsProvider from "next-auth/providers/credentials"
+import GoogleProvider from "next-auth/providers/google"
 import { getToken } from "next-auth/jwt"
 import { NextRequest } from "next/server"
 import { adapter, currentUser, demo, read } from "@/services/server"
 import { everyone, hasPermission, type Permission } from "@/lib/permissions"
 import { ServiceError } from "@/lib/errors"
 import type { User } from "@/types/domain"
+import { exchangeGoogleIdentity } from "@/services/google-auth"
 
 function expiration(token: string) {
   try {
@@ -17,8 +19,27 @@ function expiration(token: string) {
     return typeof claims.exp === "number" && Number.isFinite(claims.exp) ? claims.exp : 0
   } catch { return 0 }
 }
+async function googleIdentity(idToken?: string) {
+  try {
+    const { user, accessToken } = await exchangeGoogleIdentity(idToken)
+    const backendExpiry = expiration(accessToken)
+    if (backendExpiry <= Date.now() / 1000) throw new Error("Invalid backend session")
+    return { user, accessToken, backendExpiry }
+  } catch {
+    // NextAuth logs callback exceptions. Only pass a fixed message without credential data.
+    throw new Error("HeavyMach rechazó o no pudo completar la autenticación con Google.")
+  }
+}
+
+const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim()
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim()
+const googleBackendReady = process.env.GOOGLE_AUTH_BACKEND_READY === "true"
+export const googleStatus = demo ? "demo" :
+  !googleClientId || !googleClientSecret ? "unconfigured" :
+    !googleBackendReady ? "backend-pending" : "enabled"
+
 export const authOptions: NextAuthOptions = {
-  pages: { signIn: "/login" },
+  pages: { signIn: "/login", error: "/login" },
   session: { strategy: "jwt", maxAge: 8 * 60 * 60 },
   providers: [CredentialsProvider({
     name: "HeavyMach",
@@ -36,9 +57,15 @@ export const authOptions: NextAuthOptions = {
         return null
       }
     },
-  })],
+  }), ...(googleStatus === "enabled" && googleClientId && googleClientSecret ? [
+    GoogleProvider({ clientId: googleClientId, clientSecret: googleClientSecret, checks: ["pkce", "state", "nonce"] })
+  ] : [])],
   callbacks: {
-    jwt({ token, user }) {
+    async jwt({ token, user, account }) {
+      if (account?.provider === "google") {
+        const { user: backendUser, accessToken, backendExpiry } = await googleIdentity(account.id_token)
+        return { sub: backendUser._id, role: backendUser.role, accessToken, backendExpiry }
+      }
       if (user) Object.assign(token, { role: user.role, accessToken: user.accessToken, backendExpiry: user.backendExpiry, demoId: user.demoId })
       return token
     },

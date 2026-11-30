@@ -55,6 +55,11 @@ test("registro, credenciales, callback seguro, roles, token privado y cierre de 
   const email = "tecsup-" + name + "@heavymach.test"
   await page.goto("/cliente/reservas")
   await expect(page).toHaveURL(/\/login.*callbackUrl/)
+  await expect(page.getByRole("button", { name: "Continuar con Google" })).toBeDisabled()
+  await expect(page.getByText("Google requiere el modo API.")).toBeVisible()
+  const providers = await (await page.request.get("/api/auth/providers")).json()
+  expect(providers.credentials.type).toBe("credentials")
+  expect(providers.google).toBeUndefined()
   await page.goto("/registro")
   await page.getByLabel("Nombres").fill("Renata")
   await page.getByLabel("Apellidos").fill("Pérez")

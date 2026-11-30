@@ -17,12 +17,15 @@ const zodText = z.string()
 const zodBoolean = z.boolean()
 type Signup = z.infer<typeof signupSchema>
 
-export function AuthForm({ signup, callback }: { signup: boolean; callback?: string }) {
+export function AuthForm({ signup, callback, google, oauthError }: {
+  signup: boolean; callback?: string; google?: "enabled" | "demo" | "unconfigured" | "backend-pending"; oauthError?: string
+}) {
   const router = useRouter()
   const ready = useClientReady()
   const [reveal, setReveal] = useState(false)
   const [failure, setFailure] = useState("")
   const [done, setDone] = useState(false)
+  const [googleBusy, setGoogleBusy] = useState(false)
   const busy = useRef(false)
   const form = useForm<Signup>({
     resolver: zodResolver(signup ? signupSchema : loginSchema.extend({
@@ -33,6 +36,24 @@ export function AuthForm({ signup, callback }: { signup: boolean; callback?: str
   const { register, formState: { errors, isSubmitting }, setError } = form
   const msg = (name: keyof Signup) => errors[name]?.message && <span className="field-error" role="alert">{errors[name]?.message}</span>
   const refQuery = callback ? { callbackUrl: callback } : undefined
+  const googleHint = google === "demo" ? "Google requiere el modo API." :
+    google === "unconfigured" ? "Faltan las credenciales de Google OAuth." :
+      google === "backend-pending" ? "El acceso con Google está pendiente de integración con Express." : undefined
+  async function continueWithGoogle() {
+    if (busy.current || google !== "enabled") return
+    busy.current = true
+    setGoogleBusy(true)
+    setFailure("")
+    try {
+      const returnTo = refQuery ? "/login?" + new URLSearchParams(refQuery) : "/login"
+      await signIn("google", { callbackUrl: returnTo })
+    } catch {
+      setFailure("No se pudo iniciar el acceso con Google. Intenta nuevamente.")
+    } finally {
+      busy.current = false
+      setGoogleBusy(false)
+    }
+  }
   return <section className="auth-card panel">
     <h1>{signup ? "Crear cuenta" : "Iniciar sesión"}</h1>
     <p className="muted">{signup ? "Regístrate para solicitar cotizaciones y consultar tus reservas." : "Accede a tu cuenta de HeavyMach Perú."}</p>
@@ -83,9 +104,22 @@ export function AuthForm({ signup, callback }: { signup: boolean; callback?: str
         <div><label className="field"><input type="checkbox" aria-invalid={!!errors.terms} {...register("terms")} />Acepto los términos y la política de privacidad.</label>{msg("terms")}
         <div className="actions text-sm"><Link href="/terminos">Leer términos</Link><Link href="/privacidad">Leer privacidad</Link></div></div>
       </>}
-      {failure && <Notice error>{failure}</Notice>}
-      <button className="button" disabled={!ready || isSubmitting || done}>{isSubmitting || done ? "Procesando…" : signup ? "Crear cuenta" : "Ingresar"}</button>
-      <p className="mb-0">{signup ? "¿Ya tienes cuenta? " : "¿No tienes cuenta? "}<Link href={{ pathname: signup ? "/login" : "/registro", query: refQuery }}>{signup ? "Inicia sesión" : "Regístrate"}</Link></p>
+      {(failure || oauthError) && <Notice error>{failure || oauthError}</Notice>}
+      <button className="button" disabled={!ready || isSubmitting || done || googleBusy}>{isSubmitting || done ? "Procesando…" : signup ? "Crear cuenta" : "Ingresar"}</button>
     </form>
+    {!signup && google && <div className="stack mt-4">
+      <div className="flex items-center gap-3 text-sm muted">
+        <span aria-hidden="true" className="grow border-t border-slate-300" />
+        <span>o</span>
+        <span aria-hidden="true" className="grow border-t border-slate-300" />
+      </div>
+        <button type="button" className="button secondary" onClick={continueWithGoogle}
+          disabled={!ready || google !== "enabled" || isSubmitting || done || googleBusy}
+          aria-describedby={googleHint ? "google-hint" : undefined}>
+          {googleBusy ? "Abriendo Google…" : "Continuar con Google"}
+        </button>
+        {googleHint && <p id="google-hint" className="muted mb-0 text-sm">{googleHint}</p>}
+      </div>}
+    <p className="mt-4 mb-0">{signup ? "¿Ya tienes cuenta? " : "¿No tienes cuenta? "}<Link href={{ pathname: signup ? "/login" : "/registro", query: refQuery }}>{signup ? "Inicia sesión" : "Regístrate"}</Link></p>
   </section>
 }

@@ -28,6 +28,40 @@ Las rutas se expresan respecto a `API_URL`, que ya incluye `/api`. Se espera JSO
 
 Las fechas de alquiler se envían en `YYYY-MM-DD`. El intervalo es `[inicio, devolución)`. Los precios de maquinaria se expresan en soles. Las vistas resuelven los nombres asociados usando los IDs disponibles. Cuando un usuario no tiene permiso para consultar el directorio, se muestra el identificador del cliente.
 
+## Acceso con Google
+
+Express todavía solo expone `GET /api/health`. El frontend prepara un intercambio de servidor a servidor mediante `POST /api/auth/google` cuando NextAuth completa el callback OAuth de Google. El BFF del navegador mantiene su lista de rutas y no publica este intercambio. El frontend habilita el proveedor cuando las credenciales están presentes y `GOOGLE_AUTH_BACKEND_READY=true` confirma que Express implementa tanto el intercambio como `GET /api/auth/me`.
+
+**Solicitud** `Content-Type: application/json` con `{ "idToken": "<ID token de Google>" }`. El frontend envía únicamente el ID token obtenido del callback de Google.
+
+**Respuesta 200 esperada**
+
+```json
+{
+  "success": true,
+  "message": "Autenticación completada",
+  "data": {
+    "accessToken": "<JWT emitido por HeavyMach con exp>",
+    "user": {
+      "_id": "<identificador HeavyMach>",
+      "firstName": "Nombre",
+      "lastName": "Apellido",
+      "email": "usuario@example.com",
+      "role": "CLIENT",
+      "active": true
+    }
+  }
+}
+```
+
+- Validar la firma, el emisor, la audiencia contra el ID del cliente OAuth autorizado y la expiración del ID token con la biblioteca de Google. Exigir `email_verified` cuando se use el correo. Identificar la cuenta de Google por su `sub` estable.
+- Vincular cuentas existentes mediante una asociación de identidades segura. Un correo coincidente por sí solo no autoriza vincular cuentas, elevar roles ni acceder a una cuenta privilegiada. Si Express admite altas nuevas mediante Google, deben crearse con rol `CLIENT`.
+- Obtener `active` y el rol vigente de MongoDB. Las cuentas bloqueadas se rechazan. Tanto OAuth como contraseña usan el mismo formato de JWT de HeavyMach y el mismo `GET /api/auth/me`.
+- Devolver 400 para solicitudes inválidas, 401 para identidad inválida, 403 para cuentas bloqueadas o no autorizadas, 409 si se requiere vinculación explícita y 429 o 503 cuando corresponda. Aplicar límites de uso y evitar registrar ID tokens, secretos o access tokens.
+- NextAuth guarda el JWT de HeavyMach en la sesión cifrada del servidor accesible via cookie HttpOnly. El ID token de Google se usa durante el intercambio y el access token de Google se descarta. La sesión pública sigue exponiendo solo identidad y rol. La autorización de las rutas se comprueba con el usuario vigente de HeavyMach.
+
+[Verificación de ID tokens en Google](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)
+
 ## Evidencias por entorno
 
 Cinco pruebas de Playwright en Chromium pasaron con el adaptador de demostración. Cubren catálogo, responsive, autenticación, roles, cotización y reserva, conflicto de fechas, imágenes, CSV y operaciones administrativas. Pasaron también lint, TypeScript con comprobación de declaraciones y el build de producción en modo API. La prueba de contrato usa el adaptador HTTP con un servidor de prueba separado y comprueba el manejo del JWT, autorización vigente, 204, 409 y 503. Ambos entornos usan datos ficticios. El adaptador persiste JSON e imágenes en disco. Para validar Express faltan su URL y cuentas de prueba, además de confirmar los contratos de la tabla. No se han verificado operaciones en MongoDB ni un despliegue en Vercel/Render.

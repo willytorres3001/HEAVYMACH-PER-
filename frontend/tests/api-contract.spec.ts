@@ -2,6 +2,29 @@ import { createServer } from "node:http"
 import { createHmac } from "node:crypto"
 import { expect, test } from "@playwright/test"
 
+test("Google se separa del formulario y solo se habilita con Express configurado", async ({ page, baseURL }) => {
+  const ready = process.env.HEAVYMACH_TEST_GOOGLE_BACKEND_READY !== "false"
+  const response = await page.request.get("/api/auth/providers")
+  expect(response.ok()).toBeTruthy()
+  const providers = await response.json()
+  expect(providers.credentials.type).toBe("credentials")
+  await page.goto("/login")
+  await expect(page.getByText("o", { exact: true })).toBeVisible()
+  expect(await page.locator("form").getByRole("button", { name: "Continuar con Google" }).count()).toBe(0)
+  const google = page.getByRole("button", { name: "Continuar con Google" })
+  if (ready) {
+    expect(providers.google.callbackUrl).toBe(baseURL + "/api/auth/callback/google")
+    await expect(google).toBeEnabled()
+  } else {
+    expect(providers.google).toBeUndefined()
+    await expect(google).toBeDisabled()
+    await expect(page.getByText("El acceso con Google está pendiente de integración con Express.")).toBeVisible()
+  }
+  await expect(page.getByRole("button", { name: "Ingresar" })).toBeEnabled()
+  const exchange = await page.request.post("/api/backend/auth/google", { data: {} })
+  expect(exchange.status()).toBe(405)
+})
+
 test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express", async ({ page }) => {
   const payload = { sub: "fixture-user", exp: Math.floor(Date.now() / 1000) + 180 }
   const base = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url") + "." + Buffer.from(JSON.stringify(payload)).toString("base64url")
