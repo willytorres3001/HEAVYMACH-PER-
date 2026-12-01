@@ -10,6 +10,13 @@ export function createAuthController(service = authService) {
     login: async (req, res, next) => {
       try { const data = await service.login(req.validated.body); return sendSuccess(res, { message: 'Inicio de sesión exitoso', data }); } catch (error) { return next(error); }
     },
+    google: async (req, res, next) => {
+      try {
+        const data = await service.loginWithGoogle(req.validated.body);
+        res.set('Cache-Control', 'no-store');
+        return sendSuccess(res, { message: 'Inicio de sesión exitoso', data });
+      } catch (error) { return next(error); }
+    },
     me: (req, res) => sendSuccess(res, { message: 'Usuario autenticado correctamente', data: serializeAuthenticatedUser(req.user) }),
   };
 }

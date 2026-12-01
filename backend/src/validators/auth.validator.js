@@ -12,4 +12,6 @@ export const registerSchema = z.object({
   documentNumber: z.string().trim().max(20).optional(),
 }).strict();
 
+export const googleLoginSchema = z.object({ idToken: z.string().min(1).max(8192) }).strict();
+
 export const loginSchema = z.object({ email: z.string().trim().toLowerCase().email('El correo electrónico no es válido.'), password: z.string().min(1, 'La contraseña es obligatoria.').refine((value) => Buffer.byteLength(value, 'utf8') <= 72, 'La contraseña no puede superar 72 bytes UTF-8.') }).strict();

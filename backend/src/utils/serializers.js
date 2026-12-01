@@ -2,7 +2,7 @@ import { centsToSoles } from './money.js';
 import { formatBusinessDate } from './dates.js';
 export function serializeUser(user) {
   const value = user?.toObject ? user.toObject() : { ...user };
-  for (const key of ['password', '__v', 'passwordChangedAt']) delete value[key];
+  for (const key of ['password', '__v', 'passwordChangedAt', 'googleSubject']) delete value[key];
   return value;
 }
 export function serializeAuthenticatedUser(user) {

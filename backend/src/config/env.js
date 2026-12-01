@@ -13,6 +13,7 @@ const envSchema = z.object({
   FRONTEND_URL: z.string().url('FRONTEND_URL debe ser una URL válida.').default('http://localhost:3000'),
   FRONTEND_URLS: z.string().default(''),
   JWT_SECRET: z.string().optional().refine((value) => value === undefined || Buffer.byteLength(value, 'utf8') >= 32, 'JWT_SECRET debe tener al menos 32 bytes aleatorios.'),
+  GOOGLE_CLIENT_ID: z.string().trim().optional(),
   JWT_EXPIRES_IN: z.string().regex(/^[1-9]\d*(s|m|h|d)$/).default('1h'),
   JWT_ISSUER: z.string().min(1).default('heavymach-backend'),
   JWT_AUDIENCE: z.string().min(1).default('heavymach-api'),
