@@ -56,6 +56,12 @@ export const authUserSchema = z.object({
   role: z.enum(everyone), active: z.boolean(), phone: z.string().optional(),
   createdAt: z.string(), updatedAt: z.string(),
 })
+export const authSessionSchema = z.object({
+  user: authUserSchema,
+  accessToken: z.string().min(1),
+  tokenType: z.literal("Bearer"),
+  expiresIn: z.number().int().positive()
+})
 export async function currentUser(accessToken?: string, demoId?: string) {
   if (demo ? !demoId : !accessToken) return null
   const response = await adapter("auth/me", "GET", demoId ? new URLSearchParams({ id: demoId }) : undefined, undefined, accessToken)

@@ -8,7 +8,7 @@ import GoogleProvider from "next-auth/providers/google"
 import { getToken } from "next-auth/jwt"
 import { NextRequest } from "next/server"
 import { z } from "zod"
-import { adapter, authUserSchema, currentUser, demo, read } from "@/services/server"
+import { adapter, authSessionSchema, authUserSchema, currentUser, demo, read } from "@/services/server"
 import { hasPermission, sameOriginUrl, type Permission } from "@/lib/permissions"
 import { isBackendSessionCurrent, protectedReturnHeader, sessionLocation } from "@/lib/session-paths"
 import { ServiceError } from "@/lib/errors"
@@ -16,12 +16,6 @@ import { loginSchema } from "@/lib/schemas"
 import { exchangeGoogleIdentity } from "@/services/google-auth"
 
 const invalidSession = new Error("INVALID_BACKEND_SESSION")
-const loginResponse = z.object({
-  user: authUserSchema,
-  accessToken: z.string().min(1),
-  tokenType: z.literal("Bearer"),
-  expiresIn: z.number().int().positive()
-})
 
 function expiration(token: string) {
   try {
@@ -64,7 +58,7 @@ export const authOptions: NextAuthOptions = {
       if (!input.success) throw new Error("INVALID_INPUT")
       try {
         const { data } = await read<unknown>(await adapter("auth/login", "POST", undefined, input.data))
-        const apiLogin = demo ? null : loginResponse.parse(data)
+        const apiLogin = demo ? null : authSessionSchema.parse(data)
         const user = apiLogin?.user ?? z.object({ user: authUserSchema }).parse(data).user
         if (!user.active) throw new ServiceError(403)
         const accessToken = apiLogin?.accessToken
