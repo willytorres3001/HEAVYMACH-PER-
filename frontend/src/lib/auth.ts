@@ -10,6 +10,7 @@ import { NextRequest } from "next/server"
 import { z } from "zod"
 import { adapter, authUserSchema, currentUser, demo, read } from "@/services/server"
 import { hasPermission, sameOriginUrl, type Permission } from "@/lib/permissions"
+import { isBackendSessionCurrent, protectedReturnHeader, sessionLocation } from "@/lib/session-paths"
 import { ServiceError } from "@/lib/errors"
 import { loginSchema } from "@/lib/schemas"
 import { exchangeGoogleIdentity } from "@/services/google-auth"
@@ -93,9 +94,10 @@ export const authOptions: NextAuthOptions = {
       return token
     },
     async session({ session, token }) {
-      if (!token.backendExpiry || token.backendExpiry <= Date.now() / 1000) throw invalidSession
+      if (!isBackendSessionCurrent(token)) throw invalidSession
       const expires = new Date(Math.min(Date.parse(session.expires), token.backendExpiry * 1000)).toISOString()
       const user = await currentUser(token.accessToken, token.demoId).catch(() => undefined)
+      if (!isBackendSessionCurrent(token)) throw invalidSession
       if (user === undefined) return { expires, verification: "unavailable" }
       if (!user || user._id !== token.sub) throw invalidSession
       return { expires, user: { id: user._id, role: user.role, name: user.firstName + " " + user.lastName, email: user.email } }
@@ -107,13 +109,25 @@ export const identity = cache(async (request?: NextRequest) => {
   const authHeaders = { cookie: source.get("cookie") || "" }
   const authRequest = new NextRequest(process.env.NEXTAUTH_URL || "http://localhost:3000", { headers: authHeaders })
   const token = await getToken({ req: authRequest, secret: process.env.NEXTAUTH_SECRET })
-  if (!token?.backendExpiry || token.backendExpiry <= Date.now() / 1000) return null
-  const user = await currentUser(token.accessToken, token.demoId)
-  return user && user._id === token.sub ? { user, accessToken: token.accessToken } : null
+  if (!isBackendSessionCurrent(token)) return null
+  try {
+    const user = await currentUser(token.accessToken, token.demoId)
+    return isBackendSessionCurrent(token) && user && user._id === token.sub ? { user, accessToken: token.accessToken } : null
+  } catch (error) {
+    if (!isBackendSessionCurrent(token)) return null
+    throw error
+  }
 })
+export async function redirectForSession(reason: "expired" | "unavailable" | "rate-limited"): Promise<never> {
+  return redirect(sessionLocation(reason, (await headers()).get(protectedReturnHeader)))
+}
 export async function requireUser(permission: Permission) {
-  const session = await identity().catch(() => redirect("/login?error=SessionUnavailable"))
-  if (!session) redirect("/login")
+  const session = await identity().catch(async error => {
+    if (error instanceof ServiceError && error.status === 429) return redirectForSession("rate-limited")
+    if (error instanceof ServiceError && error.status === 503) return redirectForSession("unavailable")
+    throw error
+  })
+  if (!session) return redirectForSession("expired")
   if (!hasPermission(session.user.role, permission)) redirect("/403")
   return session
 }

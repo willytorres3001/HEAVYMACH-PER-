@@ -33,6 +33,7 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }
   let loginStatus = 200
   let meStatus = 200
+  let gatewayUnauthorized = false
   let quoteStatus = 409
   const quoteRequests: unknown[] = []
   let finishQuote = () => {}
@@ -142,7 +143,12 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
         return
       }
       if (req.headers.authorization !== "Bearer " + token || !user.active) { reply(401, {}); return }
-      if (req.url === "/api/auth/me") { reply(meStatus, meStatus === 200 ? user : {}); return }
+      if (req.url === "/api/auth/me") {
+        if (gatewayUnauthorized) { res.writeHead(401, { "Content-Type": "text/html" }); res.end("Gateway error"); return }
+        if (meStatus === 429) { res.writeHead(429, { "Content-Type": "text/html", "Retry-After": "88" }); res.end("Too many requests"); return }
+        reply(meStatus, meStatus === 200 ? user : {})
+        return
+      }
       if (req.method === "GET" && (catalog.pathname === "/api/quotes/me" || catalog.pathname.startsWith("/api/quotes/"))) {
         if (user.role !== "CLIENT") { reply(403, {}); return }
         if (quoteReadStatus !== 200) { reply(quoteReadStatus, {}); return }
@@ -396,13 +402,39 @@ test("adaptador HTTP, JWT privado, permisos vigentes, 204 y errores de Express",
     expect((await page.request.post("/api/backend/reservations", { headers, data: { quoteId: "fixture-quote" } })).status()).toBe(409)
     expect((await page.request.post("/api/backend/quotes", { headers, data: {} })).status()).toBe(403)
 
+    meStatus = 429
+    const limited = await page.request.get("/api/backend/auth/me")
+    expect(limited.status()).toBe(429)
+    expect(limited.headers()["retry-after"]).toBe("88")
+    expect((await page.request.get("/api/backend/reports/financial")).status()).toBe(429)
+    expect((await page.request.patch("/api/backend/users/me", { headers, data: {} })).status()).toBe(429)
+    await page.goto("/admin/dashboard?origen=navegacion")
+    await expect(page).toHaveURL(/reason=rate-limited/)
+    await expect(page.getByText(/límite de solicitudes/)).toBeVisible()
+    expect(await (await page.request.get("/api/auth/session")).json()).toMatchObject({ verification: "unavailable" })
+
     meStatus = 503
     expect((await page.request.get("/api/backend/auth/me")).status()).toBe(503)
-    expect(await (await page.request.get("/api/auth/session")).json()).toMatchObject({ verification: "unavailable" })
-    await page.reload()
-    await expect(page.getByText(/No se pudo verificar la sesión/)).toBeVisible()
+    expect((await page.request.get("/api/backend/reports/financial")).status()).toBe(503)
+    expect((await page.request.patch("/api/backend/users/me", { headers, data: {} })).status()).toBe(503)
+    const temporary = await (await page.request.get("/api/auth/session")).json()
+    expect(temporary).toMatchObject({ verification: "unavailable" })
+    expect(temporary.user).toBeUndefined()
+    await page.goto("/admin/dashboard?origen=navegacion")
+    await expect(page).toHaveURL(/\/sesion-no-disponible\?/)
+    await expect(page.getByRole("heading", { name: "No se pudo verificar la sesión" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Ingresar" })).toHaveCount(0)
+    const retry = page.getByRole("link", { name: "Reintentar" })
+    await expect(retry).toHaveAttribute("href", "/admin/dashboard?origen=navegacion")
+    await retry.click()
+    await expect(page).toHaveURL(/\/sesion-no-disponible\?/)
     meStatus = 200
-    await page.goto("/admin/dashboard")
+    gatewayUnauthorized = true
+    expect((await page.request.get("/api/backend/auth/me")).status()).toBe(503)
+    expect(await (await page.request.get("/api/auth/session")).json()).toMatchObject({ verification: "unavailable" })
+    gatewayUnauthorized = false
+    await retry.click()
+    await expect(page).toHaveURL(/\/admin\/dashboard\?origen=navegacion$/)
     await expect(page.getByRole("heading", { name: "Panel administrativo" })).toBeVisible()
 
     user.role = "STAFF"

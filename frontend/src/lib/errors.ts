@@ -4,5 +4,5 @@ export const messages: Record<number, string> = {
   429: "Hay demasiadas solicitudes. Intenta nuevamente en unos minutos.", 500: "Ocurrió un error en el servicio.", 503: "El servicio no está disponible temporalmente."
 }
 export class ServiceError extends Error {
-  constructor(public status: number, message = messages[status] || "Ocurrió un error.", public fields?: Record<string, string[]>) { super(message) }
+  constructor(public status: number, message = messages[status] || "Ocurrió un error.", public fields?: Record<string, string[]>, public retryAfter?: string) { super(message) }
 }

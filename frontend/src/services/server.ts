@@ -27,8 +27,15 @@ export async function adapter(path: string, method = "GET", query = new URLSearc
     const target = new URL(base.replace(/\/$/, "") + "/" + path)
     target.search = query.toString()
     const response = await fetch(target, { method, headers, body: body === undefined ? undefined : form ? body : JSON.stringify(body), signal: AbortSignal.timeout(8000), redirect: "manual", ...(revalidate ? { next: { revalidate: 60, tags: ["catalog"] } } : { cache: "no-store" }) })
+    if (path === "auth/me" && !response.ok && response.status !== 401) {
+      console.warn("[session] Express auth/me rejected verification", { status: response.status })
+    }
     return response.status >= 300 && response.status < 400 ? Response.json({ message: "El servicio devolvió una redirección inesperada." }, { status: 503 }) : response
-  } catch {
+  } catch (cause) {
+    if (path === "auth/me") {
+      const reason = cause instanceof Error && cause.name === "TimeoutError" ? "timeout" : "connection"
+      console.warn("[session] Express auth/me request failed", { reason })
+    }
     return Response.json({ message: "No se pudo conectar con el servicio. Intenta nuevamente." }, { status: 503 })
   }
 }
@@ -51,16 +58,22 @@ export const authUserSchema = z.object({
 })
 export async function currentUser(accessToken?: string, demoId?: string) {
   if (demo ? !demoId : !accessToken) return null
-  try {
-    const response = await adapter("auth/me", "GET", demoId ? new URLSearchParams({ id: demoId }) : undefined, undefined, accessToken)
-    if (response.status === 401 || (demo && [403, 404].includes(response.status))) return null
-    if (!response.ok) throw new ServiceError(503)
-    const { data } = await read<User>(response)
-    const user = authUserSchema.safeParse(data)
-    if (!user.success) throw new ServiceError(503)
-    return user.data.active ? userView(user.data) : null
-  } catch (error) {
-    if (error instanceof ServiceError) throw error
-    throw new ServiceError(503)
+  const response = await adapter("auth/me", "GET", demoId ? new URLSearchParams({ id: demoId }) : undefined, undefined, accessToken)
+  if (response.status === 429) {
+    const retryAfter = response.headers.get("Retry-After")
+    const validRetryAfter = retryAfter && (/^\d+$/.test(retryAfter) || /^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(retryAfter))
+    throw new ServiceError(429, undefined, undefined, validRetryAfter ? retryAfter : undefined)
   }
+  if (demo && [403, 404].includes(response.status)) return null
+  const payload = await response.json().catch(() => null)
+  if (response.status === 401 && payload?.success === false &&
+      response.headers.get("content-type")?.includes("application/json")) return null
+  if (response.ok && payload?.success === true) {
+    const user = authUserSchema.safeParse(payload.data)
+    if (user.success) return user.data.active ? userView(user.data) : null
+  }
+  if (response.ok || response.status === 401) {
+    console.warn("[session] Express auth/me returned an incompatible response", { status: response.status })
+  }
+  throw new ServiceError(503)
 }

@@ -1,6 +1,6 @@
 import "server-only"
 import { notFound, redirect } from "next/navigation"
-import { requireUser } from "@/lib/auth"
+import { redirectForSession, requireUser } from "@/lib/auth"
 import { hasPermission, type Permission } from "@/lib/permissions"
 import { endpoint } from "@/lib/endpoints"
 import { ServiceError } from "@/lib/errors"
@@ -17,7 +17,7 @@ export async function privateData<T>(permission: Permission, path: string, query
     return await read<T>(await adapter(path, "GET", params, undefined, accessToken, user))
   } catch (error) {
     if (error instanceof ServiceError) {
-      if (error.status === 401) redirect("/login")
+      if (error.status === 401) return redirectForSession("expired")
       if (error.status === 403) redirect("/403")
       if (error.status === 404 && detail) notFound()
     }

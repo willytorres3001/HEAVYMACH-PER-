@@ -9,8 +9,8 @@ import { ServiceError } from "@/lib/errors"
 import { clientRegistrationSchema, passwordSchema, profileSchema, registerSchema } from "@/lib/schemas"
 
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" }
-function error(status: number, message?: string, errors?: Record<string, string[]>) {
-  return Response.json({ success: false, message: new ServiceError(status, message).message, errors }, { status, headers })
+function error(status: number, message?: string, errors?: Record<string, string[]>, retryAfter?: string) {
+  return Response.json({ success: false, message: new ServiceError(status, message).message, errors }, { status, headers: retryAfter ? { ...headers, "Retry-After": retryAfter } : headers })
 }
 const confidential = /^(?:access[_-]?token|refresh[_-]?token|token|jwt|password|password[_-]?hash|hashedPassword|secret|authorization)$/i
 function clean(value: unknown, accessToken?: string): unknown {
@@ -46,6 +46,9 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
     const session = permission === "public" ? null : await identity(request)
     if (permission !== "public" && !session) return error(401)
     if (permission !== "public" && !hasPermission(session?.user.role, permission)) return error(403)
+    if (method === "GET" && path === "auth/me" && session) {
+      return Response.json({ success: true, message: "Usuario autenticado correctamente.", data: session.user }, { headers })
+    }
     let body: unknown
     const type = request.headers.get("content-type") || ""
     if (mutable && request.body && (type || Number(request.headers.get("content-length")) > 0)) {
@@ -92,7 +95,7 @@ async function handler(request: NextRequest, context: { params: Promise<{ path: 
     if (!upstreamType.includes("application/json") || upstream.status >= 500) return error(upstream.ok ? 503 : upstream.status)
     return Response.json(clean(await upstream.json(), session?.accessToken), { status: upstream.status, headers })
   } catch (cause) {
-    return cause instanceof ServiceError ? error(cause.status, cause.message) : error(503)
+    return cause instanceof ServiceError ? error(cause.status, cause.message, undefined, cause.retryAfter) : error(503)
   }
 }
 export { handler as GET, handler as POST, handler as PATCH, handler as PUT, handler as DELETE }
